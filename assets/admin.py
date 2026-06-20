@@ -10,6 +10,8 @@ from assets.models import (
     CustomFieldDefinition,
     CustomFieldValue,
 )
+from containers.models import Container
+from containers.services import pack_asset
 from core.enums import CustomFieldAppliesTo, FaultSeverity, Status
 from locations.models import Location, Spot
 from service.services import report_fault, return_to_available, send_to_service
@@ -128,6 +130,12 @@ class AssetCustomFieldValueInline(admin.TabularInline):
         return super().formfield_for_foreignkey(db_field, request, **kwargs)
 
 
+class PackForm(forms.Form):
+    """Intermediate form for the pack-into-container action (spec §5.5)."""
+
+    container = forms.ModelChoiceField(queryset=Container.objects.all(), label="Kasse")
+
+
 class ReportFaultForm(forms.Form):
     """Intermediate form for the report-fault action (spec §5.4)."""
 
@@ -148,11 +156,49 @@ class AssetAdmin(admin.ModelAdmin):
     readonly_fields = ("asset_tag", "created_at", "updated_at")
     autocomplete_fields = ("asset_type", "location", "spot", "container")
     inlines = [AssetCustomFieldValueInline]
-    actions = ["report_fault_action", "send_to_service_action", "return_to_available_action"]
+    actions = [
+        "pack_action",
+        "report_fault_action",
+        "send_to_service_action",
+        "return_to_available_action",
+    ]
 
     @admin.display(description="placering")
     def effective_location(self, obj):
         return obj.effective_location
+
+    @admin.action(description="Pak valgte enheder i kasse")
+    def pack_action(self, request, queryset):
+        if "apply" in request.POST:
+            form = PackForm(request.POST)
+            if form.is_valid():
+                container = form.cleaned_data["container"]
+                count = 0
+                for asset in queryset:
+                    pack_asset(asset, container)
+                    count += 1
+                self.message_user(
+                    request,
+                    f"Pakkede {count} enhed(er) i kasse {container.code}.",
+                    level=messages.SUCCESS,
+                )
+                return None
+        else:
+            form = PackForm()
+
+        return render(
+            request,
+            "admin/assets/pack_assets.html",
+            {
+                **self.admin_site.each_context(request),
+                "title": "Pak enheder i kasse",
+                "assets": queryset,
+                "form": form,
+                "action": "pack_action",
+                "selected": queryset.values_list("pk", flat=True),
+                "opts": self.model._meta,
+            },
+        )
 
     @admin.action(description="Fejlmeld valgte enheder")
     def report_fault_action(self, request, queryset):

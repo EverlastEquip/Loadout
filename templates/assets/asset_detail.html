@@ -12,7 +12,7 @@
         <dt>Placering</dt>
         <dd>
             {% if asset.container %}
-                Kasse <a href="#">{{ asset.container.code }}</a> ({{ asset.container.name }})
+                Kasse <a href="{% url 'containers:container_detail' asset.container.pk %}">{{ asset.container.code }}</a> ({{ asset.container.name }})
             {% elif asset.effective_location %}
                 {{ asset.effective_location.name }}{% if asset.spot %} – {{ asset.spot.name }}{% endif %}
             {% else %}–{% endif %}

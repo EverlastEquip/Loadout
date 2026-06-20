@@ -1,0 +1,68 @@
+{% extends "base.html" %}
+
+{% block title %}{{ container.code }} – {{ container.name }}{% endblock %}
+
+{% block content %}
+    <h1>{{ container.code }} – {{ container.name }}</h1>
+    <dl>
+        <dt>Type</dt><dd>{{ container.get_kind_display }}</dd>
+        <dt>Status</dt><dd>{{ container.get_status_display }}</dd>
+        <dt>Placering</dt>
+        <dd>
+            {% if container.location %}
+                {{ container.location.name }}{% if container.spot %} – {{ container.spot.name }}{% endif %}
+            {% else %}–{% endif %}
+        </dd>
+    </dl>
+
+    <h2>Pakkestatus</h2>
+    {% if comparison.lines %}
+        {% if comparison.is_complete %}
+            <p><strong>Komplet</strong> – alle forventede emner er i kassen.</p>
+        {% else %}
+            <p><strong>Mangler {{ comparison.missing_count }} emne(r).</strong></p>
+        {% endif %}
+        <table>
+            <thead><tr><th>Forventet</th><th>Forventet antal</th><th>Til stede</th><th>Mangler</th></tr></thead>
+            <tbody>
+                {% for line in comparison.lines %}
+                    <tr>
+                        <td>{{ line.label }}</td>
+                        <td>{{ line.expected }}</td>
+                        <td>{{ line.present }}</td>
+                        <td>{% if line.missing %}<strong>{{ line.missing }}</strong>{% else %}0{% endif %}</td>
+                    </tr>
+                {% endfor %}
+            </tbody>
+        </table>
+    {% else %}
+        <p>Ingen forventet pakkeliste defineret for denne kasse.</p>
+    {% endif %}
+
+    {% if comparison.extras %}
+        <h3>Uventede emner i kassen</h3>
+        <ul>
+            {% for asset in comparison.extras %}
+                <li><a href="{% url 'assets:asset_detail' asset.pk %}">{{ asset.asset_tag }}</a> – {{ asset.asset_type.name }}</li>
+            {% endfor %}
+        </ul>
+    {% endif %}
+
+    <h2>Nuværende indhold</h2>
+    {% if contents %}
+        <table>
+            <thead><tr><th>Enhedskode</th><th>Type</th><th>Status</th></tr></thead>
+            <tbody>
+                {% for asset in contents %}
+                    <tr>
+                        <td><a href="{% url 'assets:asset_detail' asset.pk %}">{{ asset.asset_tag }}</a></td>
+                        <td>{{ asset.asset_type.name }}</td>
+                        <td>{{ asset.get_status_display }}</td>
+                    </tr>
+                {% endfor %}
+            </tbody>
+        </table>
+    {% else %}
+        <p>Kassen er tom.</p>
+    {% endif %}
+{% endblock %}
