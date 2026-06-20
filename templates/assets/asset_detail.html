@@ -1,0 +1,67 @@
+{% extends "base.html" %}
+
+{% block title %}{{ asset.asset_tag }}{% endblock %}
+
+{% block content %}
+    <p><a href="{% url 'assets:assettype_detail' asset.asset_type.pk %}">&larr; {{ asset.asset_type.name }}</a></p>
+    <h1>{{ asset.asset_tag }}</h1>
+
+    <dl>
+        <dt>Type</dt><dd>{{ asset.asset_type.name }}</dd>
+        <dt>Status</dt><dd>{{ asset.get_status_display }}</dd>
+        <dt>Placering</dt>
+        <dd>
+            {% if asset.container %}
+                Kasse <a href="#">{{ asset.container.code }}</a> ({{ asset.container.name }})
+            {% elif asset.effective_location %}
+                {{ asset.effective_location.name }}{% if asset.spot %} – {{ asset.spot.name }}{% endif %}
+            {% else %}–{% endif %}
+        </dd>
+        {% if asset.serial_number %}<dt>Serienummer</dt><dd>{{ asset.serial_number }}</dd>{% endif %}
+        {% if asset.purchase_date %}<dt>Købsdato</dt><dd>{{ asset.purchase_date }}</dd>{% endif %}
+        {% if asset.notes %}<dt>Noter</dt><dd>{{ asset.notes }}</dd>{% endif %}
+    </dl>
+
+    {% if custom_values %}
+        <h2>Custom felter</h2>
+        <dl>
+            {% for value in custom_values %}
+                <dt>{{ value.definition.name }}</dt><dd>{{ value.value }}</dd>
+            {% endfor %}
+        </dl>
+    {% endif %}
+
+    <h2>Fejlmeldinger</h2>
+    {% if fault_reports %}
+        <ul>
+            {% for fault in fault_reports %}
+                <li>
+                    {{ fault.reported_at|date:"Y-m-d H:i" }} –
+                    {{ fault.get_severity_display }} / {{ fault.get_status_display }}:
+                    {{ fault.description }}
+                </li>
+            {% endfor %}
+        </ul>
+    {% else %}
+        <p>Ingen fejlmeldinger.</p>
+    {% endif %}
+
+    <h2>Servicehistorik</h2>
+    {% if service_records %}
+        <table>
+            <thead><tr><th>Dato</th><th>Art</th><th>Beskrivelse</th><th>Udført af</th></tr></thead>
+            <tbody>
+                {% for record in service_records %}
+                    <tr>
+                        <td>{{ record.date }}</td>
+                        <td>{{ record.get_record_type_display }}</td>
+                        <td>{{ record.description }}</td>
+                        <td>{{ record.performed_by }}</td>
+                    </tr>
+                {% endfor %}
+            </tbody>
+        </table>
+    {% else %}
+        <p>Ingen serviceposter.</p>
+    {% endif %}
+{% endblock %}

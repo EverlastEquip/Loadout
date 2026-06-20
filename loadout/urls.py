@@ -8,6 +8,8 @@ from django.urls import include, path
 urlpatterns = [
     path("admin/", admin.site.urls),
     path("", include("core.urls")),
+    path("", include("assets.urls")),
+    path("", include("locations.urls")),
 ]
 
 # Serve uploaded media in development (Docker uses the volume directly).

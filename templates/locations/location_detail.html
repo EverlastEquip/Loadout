@@ -1,0 +1,42 @@
+{% extends "base.html" %}
+
+{% block title %}{{ location.name }}{% endblock %}
+
+{% block content %}
+    <p><a href="{% url 'locations:location_list' %}">&larr; Lokationer</a></p>
+    <h1>{{ location.name }}</h1>
+    {% if location.description %}<p>{{ location.description }}</p>{% endif %}
+
+    <h2>Pladser</h2>
+    {% if spots %}
+        <ul>{% for spot in spots %}<li>{{ spot.name }}{% if spot.description %} – {{ spot.description }}{% endif %}</li>{% endfor %}</ul>
+    {% else %}
+        <p>Ingen pladser.</p>
+    {% endif %}
+
+    <h2>Enheder her</h2>
+    {% if assets %}
+        <table>
+            <thead><tr><th>Enhedskode</th><th>Type</th><th>Plads</th><th>Status</th></tr></thead>
+            <tbody>
+                {% for asset in assets %}
+                    <tr>
+                        <td><a href="{% url 'assets:asset_detail' asset.pk %}">{{ asset.asset_tag }}</a></td>
+                        <td>{{ asset.asset_type.name }}</td>
+                        <td>{{ asset.spot.name|default:"–" }}</td>
+                        <td>{{ asset.get_status_display }}</td>
+                    </tr>
+                {% endfor %}
+            </tbody>
+        </table>
+    {% else %}
+        <p>Ingen enheder placeret direkte her.</p>
+    {% endif %}
+
+    <h2>Kasser her</h2>
+    {% if containers %}
+        <ul>{% for container in containers %}<li>{{ container.code }} – {{ container.name }}</li>{% endfor %}</ul>
+    {% else %}
+        <p>Ingen kasser.</p>
+    {% endif %}
+{% endblock %}

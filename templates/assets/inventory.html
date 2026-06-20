@@ -1,0 +1,35 @@
+{% extends "base.html" %}
+
+{% block title %}Lagerstatus{% endblock %}
+
+{% block content %}
+    <h1>Lagerstatus</h1>
+    <p>Oversigt over typer og hvor mange der er hjemme.</p>
+
+    <table>
+        <thead>
+            <tr>
+                <th>Type</th>
+                <th>Kategori</th>
+                <th>I alt</th>
+                <th>Tilgængelige</th>
+                <th>Udlejet</th>
+                <th>Defekte</th>
+            </tr>
+        </thead>
+        <tbody>
+            {% for type in types %}
+                <tr>
+                    <td><a href="{% url 'assets:assettype_detail' type.pk %}">{{ type.name }}</a></td>
+                    <td>{{ type.category.name|default:"–" }}</td>
+                    <td>{{ type.total }}</td>
+                    <td>{{ type.available }}</td>
+                    <td>{{ type.on_loan }}</td>
+                    <td>{{ type.faulty }}</td>
+                </tr>
+            {% empty %}
+                <tr><td colspan="6">Ingen typer registreret endnu.</td></tr>
+            {% endfor %}
+        </tbody>
+    </table>
+{% endblock %}
