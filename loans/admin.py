@@ -25,7 +25,13 @@ class LoanAdmin(admin.ModelAdmin):
     readonly_fields = ("code", "checked_out_at", "returned_at")
     autocomplete_fields = ("customer",)
     inlines = [LoanLineInline]
-    actions = ["check_out_action", "return_action", "mark_overdue_action"]
+    actions = ["check_out_action", "return_action", "mark_overdue_action", "export_csv"]
+
+    @admin.action(description="Eksportér til CSV")
+    def export_csv(self, request, queryset):
+        from documents.csv_export import export_loans
+
+        return export_loans(queryset)
 
     @admin.display(boolean=True, description="overskredet")
     def is_overdue(self, obj):

@@ -119,3 +119,36 @@ def loan_picklist_create(request, pk):
     loan = get_object_or_404(Loan, pk=pk)
     picklist = create_loan_picklist(loan, created_by=request.user.get_username())
     return redirect(picklist.get_absolute_url())
+
+
+# --- CSV exports (full tables; admin actions export selections) -----------
+
+
+@login_required
+def export_assets_csv(request):
+    from assets.models import Asset
+    from documents.csv_export import export_assets
+
+    return export_assets(Asset.objects.all())
+
+
+@login_required
+def export_asset_types_csv(request):
+    from assets.models import AssetType
+    from documents.csv_export import export_asset_types
+
+    return export_asset_types(AssetType.objects.all())
+
+
+@login_required
+def export_containers_csv(request):
+    from documents.csv_export import export_containers
+
+    return export_containers(Container.objects.all())
+
+
+@login_required
+def export_loans_csv(request):
+    from documents.csv_export import export_loans
+
+    return export_loans(Loan.objects.all())

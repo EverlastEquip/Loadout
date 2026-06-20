@@ -5,6 +5,11 @@
 {% block content %}
     <h1>Lagerstatus</h1>
     <p>Oversigt over typer og hvor mange der er hjemme.</p>
+    <p>
+        Eksport:
+        <a href="{% url 'documents:export_asset_types_csv' %}">Typer (CSV)</a> ·
+        <a href="{% url 'documents:export_assets_csv' %}">Enheder (CSV)</a>
+    </p>
 
     <table>
         <thead>

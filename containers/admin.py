@@ -37,10 +37,17 @@ class ContainerAdmin(admin.ModelAdmin):
     search_fields = ("code", "name")
     readonly_fields = ("code",)
     inlines = [PackListItemInline, ContainerCustomFieldValueInline]
+    actions = ["export_csv"]
 
     @admin.display(description="indhold nu")
     def current_item_count(self, obj):
         return obj.assets.count()
+
+    @admin.action(description="Eksportér til CSV")
+    def export_csv(self, request, queryset):
+        from documents.csv_export import export_containers
+
+        return export_containers(queryset)
 
 
 @admin.register(PackListItem)

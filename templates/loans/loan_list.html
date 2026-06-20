@@ -4,6 +4,7 @@
 
 {% block content %}
     <h1>Udlejninger</h1>
+    <p>Eksport: <a href="{% url 'documents:export_loans_csv' %}">Udlejninger (CSV)</a></p>
     <table>
         <thead>
             <tr><th>Kode</th><th>Art</th><th>Status</th><th>Kunde / job</th><th>Forventet retur</th></tr>

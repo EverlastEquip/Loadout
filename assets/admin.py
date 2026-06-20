@@ -54,7 +54,13 @@ class AssetTypeAdmin(admin.ModelAdmin):
     list_display = ("name", "category", "manufacturer", "unit_count", "available_count")
     list_filter = ("category", "manufacturer")
     search_fields = ("name", "manufacturer", "model_number")
-    actions = ["add_units"]
+    actions = ["add_units", "export_csv"]
+
+    @admin.action(description="Eksportér til CSV")
+    def export_csv(self, request, queryset):
+        from documents.csv_export import export_asset_types
+
+        return export_asset_types(queryset)
 
     @admin.display(description="enheder")
     def unit_count(self, obj):
@@ -161,11 +167,18 @@ class AssetAdmin(admin.ModelAdmin):
         "report_fault_action",
         "send_to_service_action",
         "return_to_available_action",
+        "export_csv",
     ]
 
     @admin.display(description="placering")
     def effective_location(self, obj):
         return obj.effective_location
+
+    @admin.action(description="Eksportér til CSV")
+    def export_csv(self, request, queryset):
+        from documents.csv_export import export_assets
+
+        return export_assets(queryset)
 
     @admin.action(description="Pak valgte enheder i kasse")
     def pack_action(self, request, queryset):
