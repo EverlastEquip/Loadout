@@ -1,0 +1,42 @@
+{% extends "documents/pdf/base.html" %}
+
+{% block doc_title %}{{ picklist.code }}{% endblock %}
+
+{% block body %}
+<div class="header">
+    <div>
+        <h1>{{ picklist.title }}</h1>
+        <div class="meta">
+            Kode: {{ picklist.code }}<br>
+            Art: {{ picklist.get_kind_display }}<br>
+            Dato: {{ picklist.created_at|date:"Y-m-d H:i" }}{% if picklist.created_by %} · {{ picklist.created_by }}{% endif %}
+        </div>
+    </div>
+    <div class="qr"><img src="{{ qr_data_uri }}" alt="QR {{ picklist.code }}"></div>
+</div>
+
+<table>
+    <thead>
+        <tr>
+            <th>Emne</th>
+            <th>Antal</th>
+            <th class="checkbox">Plukket</th>
+        </tr>
+    </thead>
+    <tbody>
+        {% for line in lines %}
+            <tr>
+                <td>
+                    {% if line.container %}Kasse {{ line.container.code }} – {{ line.container.name }}
+                    {% elif line.asset %}{{ line.asset.asset_tag }} – {{ line.asset.asset_type.name }}
+                    {% elif line.asset_type %}{{ line.asset_type.name }}{% endif %}
+                </td>
+                <td>{{ line.quantity }}</td>
+                <td class="checkbox">{% if line.picked %}✓{% else %}☐{% endif %}</td>
+            </tr>
+        {% empty %}
+            <tr><td colspan="3">Ingen linjer.</td></tr>
+        {% endfor %}
+    </tbody>
+</table>
+{% endblock %}

@@ -5,6 +5,14 @@
 {% block content %}
     <h1>{{ container.code }} – {{ container.name }}</h1>
     <div class="qr">{{ qr_svg|safe }}</div>
+    <p class="actions">
+        <a href="{% url 'documents:container_content_pdf' container.pk %}">Indholdsliste (PDF)</a> ·
+        <a href="{% url 'documents:container_label_pdf' container.pk %}">QR-label (PDF)</a> ·
+        <form action="{% url 'documents:container_packlist_create' container.pk %}" method="post" style="display:inline">
+            {% csrf_token %}
+            <button type="submit">Generér pakkeliste</button>
+        </form>
+    </p>
 
     <dl>
         <dt>Type</dt><dd>{{ container.get_kind_display }}</dd>

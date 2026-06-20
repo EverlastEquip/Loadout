@@ -6,6 +6,7 @@
     <p><a href="{% url 'assets:assettype_detail' asset.asset_type.pk %}">&larr; {{ asset.asset_type.name }}</a></p>
     <h1>{{ asset.asset_tag }}</h1>
     <div class="qr">{{ qr_svg|safe }}</div>
+    <p><a href="{% url 'documents:asset_label_pdf' asset.pk %}">QR-label (PDF)</a></p>
 
     <dl>
         <dt>Type</dt><dd>{{ asset.asset_type.name }}</dd>

@@ -1,0 +1,34 @@
+{% extends "documents/pdf/base.html" %}
+
+{% block doc_title %}Indhold – {{ container.code }}{% endblock %}
+
+{% block body %}
+<div class="header">
+    <div>
+        <h1>Indhold – {{ container.code }}</h1>
+        <div class="meta">
+            {{ container.name }}<br>
+            Type: {{ container.get_kind_display }}<br>
+            {% if container.location %}Placering: {{ container.location.name }}{% if container.spot %} – {{ container.spot.name }}{% endif %}{% endif %}
+        </div>
+    </div>
+    <div class="qr"><img src="{{ qr_data_uri }}" alt="QR {{ container.code }}"></div>
+</div>
+
+<table>
+    <thead>
+        <tr><th>Enhedskode</th><th>Type</th><th>Status</th></tr>
+    </thead>
+    <tbody>
+        {% for asset in contents %}
+            <tr>
+                <td>{{ asset.asset_tag }}</td>
+                <td>{{ asset.asset_type.name }}</td>
+                <td>{{ asset.get_status_display }}</td>
+            </tr>
+        {% empty %}
+            <tr><td colspan="3">Kassen er tom.</td></tr>
+        {% endfor %}
+    </tbody>
+</table>
+{% endblock %}

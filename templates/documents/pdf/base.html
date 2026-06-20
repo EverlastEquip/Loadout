@@ -1,0 +1,30 @@
+<!DOCTYPE html>
+<html lang="da">
+<head>
+    <meta charset="utf-8">
+    <title>{% block doc_title %}Loadout{% endblock %}</title>
+    <style>
+        @page {
+            size: A4;
+            margin: 18mm 16mm 20mm 16mm;
+            @bottom-right {
+                content: "Side " counter(page) " af " counter(pages);
+                font-size: 9pt;
+                color: #555;
+            }
+        }
+        body { font-family: "DejaVu Sans", sans-serif; font-size: 11pt; color: #111; }
+        h1 { font-size: 18pt; margin: 0 0 2mm 0; }
+        .meta { font-size: 10pt; color: #444; margin-bottom: 6mm; }
+        table { width: 100%; border-collapse: collapse; margin-top: 4mm; }
+        th, td { border: 1px solid #999; padding: 2mm 3mm; text-align: left; font-size: 10pt; }
+        th { background: #eee; }
+        .header { display: flex; justify-content: space-between; align-items: flex-start; }
+        .qr img { width: 28mm; height: 28mm; }
+        .checkbox { width: 8mm; text-align: center; }
+    </style>
+</head>
+<body>
+    {% block body %}{% endblock %}
+</body>
+</html>
