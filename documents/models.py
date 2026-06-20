@@ -48,6 +48,11 @@ class PickList(models.Model):
     def __str__(self):
         return f"{self.code} – {self.title}"
 
+    def get_absolute_url(self):
+        from django.urls import reverse
+
+        return reverse("documents:picklist_detail", args=[self.pk])
+
     def save(self, *args, **kwargs):
         if not self.code:
             self.code = codes.next_picklist_code()

@@ -4,6 +4,8 @@
 
 {% block content %}
     <h1>{{ container.code }} – {{ container.name }}</h1>
+    <div class="qr">{{ qr_svg|safe }}</div>
+
     <dl>
         <dt>Type</dt><dd>{{ container.get_kind_display }}</dd>
         <dt>Status</dt><dd>{{ container.get_status_display }}</dd>

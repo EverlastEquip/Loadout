@@ -12,6 +12,7 @@ urlpatterns = [
     path("", include("locations.urls")),
     path("", include("containers.urls")),
     path("", include("loans.urls")),
+    path("", include("documents.urls")),
 ]
 
 # Serve uploaded media in development (Docker uses the volume directly).

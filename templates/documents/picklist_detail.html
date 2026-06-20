@@ -1,0 +1,36 @@
+{% extends "base.html" %}
+
+{% block title %}{{ picklist.code }}{% endblock %}
+
+{% block content %}
+    <h1>{{ picklist.code }} – {{ picklist.title }}</h1>
+    <div class="qr">{{ qr_svg|safe }}</div>
+
+    <dl>
+        <dt>Art</dt><dd>{{ picklist.get_kind_display }}</dd>
+        <dt>Status</dt><dd>{{ picklist.get_status_display }}</dd>
+        <dt>Oprettet</dt><dd>{{ picklist.created_at|date:"Y-m-d H:i" }}{% if picklist.created_by %} af {{ picklist.created_by }}{% endif %}</dd>
+    </dl>
+
+    <h2>Linjer</h2>
+    {% if lines %}
+        <table>
+            <thead><tr><th>Emne</th><th>Antal</th><th>Plukket</th></tr></thead>
+            <tbody>
+                {% for line in lines %}
+                    <tr>
+                        <td>
+                            {% if line.container %}Kasse {{ line.container.code }} – {{ line.container.name }}
+                            {% elif line.asset %}{{ line.asset.asset_tag }} – {{ line.asset.asset_type.name }}
+                            {% elif line.asset_type %}{{ line.asset_type.name }}{% endif %}
+                        </td>
+                        <td>{{ line.quantity }}</td>
+                        <td>{% if line.picked %}Ja{% else %}Nej{% endif %}</td>
+                    </tr>
+                {% endfor %}
+            </tbody>
+        </table>
+    {% else %}
+        <p>Ingen linjer.</p>
+    {% endif %}
+{% endblock %}

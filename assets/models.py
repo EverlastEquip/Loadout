@@ -148,6 +148,11 @@ class Asset(models.Model):
     def __str__(self):
         return f"{self.asset_tag} ({self.asset_type.name})"
 
+    def get_absolute_url(self):
+        from django.urls import reverse
+
+        return reverse("assets:asset_detail", args=[self.pk])
+
     def clean(self):
         # A spot must belong to the chosen location.
         if self.spot_id and not self.location_id:

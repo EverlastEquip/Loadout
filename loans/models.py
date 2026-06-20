@@ -54,6 +54,11 @@ class Loan(models.Model):
     def __str__(self):
         return self.code
 
+    def get_absolute_url(self):
+        from django.urls import reverse
+
+        return reverse("loans:loan_detail", args=[self.pk])
+
     def save(self, *args, **kwargs):
         if not self.code:
             self.code = codes.next_loan_code()

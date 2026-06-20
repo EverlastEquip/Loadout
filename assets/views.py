@@ -4,6 +4,7 @@ from django.shortcuts import get_object_or_404, render
 
 from assets.models import Asset, AssetType
 from core.enums import Status
+from core.qr import make_qr_svg
 
 
 def annotate_inventory_counts(queryset):
@@ -60,5 +61,6 @@ def asset_detail(request, pk):
             "custom_values": asset.custom_field_values.select_related("definition"),
             "service_records": asset.service_records.all(),
             "fault_reports": asset.fault_reports.all(),
+            "qr_svg": make_qr_svg(asset.asset_tag),
         },
     )
