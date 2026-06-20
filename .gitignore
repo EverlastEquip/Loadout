@@ -1,0 +1,38 @@
+# Python
+__pycache__/
+*.py[cod]
+*.egg-info/
+.eggs/
+build/
+dist/
+
+# Virtualenv
+.venv/
+venv/
+
+# Django
+*.log
+staticfiles/
+
+# Data: SQLite DB + uploaded media live on the mounted volume (spec §9)
+data/
+*.sqlite3
+*.sqlite3-wal
+*.sqlite3-shm
+
+# Secrets / local env
+.env
+
+# Claude Code local settings (personal, not project)
+.claude/settings.local.json
+
+# Tooling
+.pytest_cache/
+.coverage
+htmlcov/
+
+# OS / editor
+.DS_Store
+Thumbs.db
+.idea/
+.vscode/
