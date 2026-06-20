@@ -10,8 +10,9 @@ from assets.models import (
     CustomFieldDefinition,
     CustomFieldValue,
 )
-from core.enums import CustomFieldAppliesTo, Status
+from core.enums import CustomFieldAppliesTo, FaultSeverity, Status
 from locations.models import Location, Spot
+from service.services import report_fault, return_to_available, send_to_service
 
 
 @admin.register(Category)
@@ -127,6 +128,18 @@ class AssetCustomFieldValueInline(admin.TabularInline):
         return super().formfield_for_foreignkey(db_field, request, **kwargs)
 
 
+class ReportFaultForm(forms.Form):
+    """Intermediate form for the report-fault action (spec §5.4)."""
+
+    description = forms.CharField(
+        label="Beskrivelse", widget=forms.Textarea(attrs={"rows": 3})
+    )
+    severity = forms.ChoiceField(
+        label="Alvorlighed", choices=FaultSeverity.choices, initial=FaultSeverity.MEDIUM
+    )
+    reported_by = forms.CharField(label="Meldt af", max_length=150)
+
+
 @admin.register(Asset)
 class AssetAdmin(admin.ModelAdmin):
     list_display = ("asset_tag", "asset_type", "status", "effective_location", "container")
@@ -135,10 +148,61 @@ class AssetAdmin(admin.ModelAdmin):
     readonly_fields = ("asset_tag", "created_at", "updated_at")
     autocomplete_fields = ("asset_type", "location", "spot", "container")
     inlines = [AssetCustomFieldValueInline]
+    actions = ["report_fault_action", "send_to_service_action", "return_to_available_action"]
 
     @admin.display(description="placering")
     def effective_location(self, obj):
         return obj.effective_location
+
+    @admin.action(description="Fejlmeld valgte enheder")
+    def report_fault_action(self, request, queryset):
+        if "apply" in request.POST:
+            form = ReportFaultForm(request.POST)
+            if form.is_valid():
+                count = 0
+                for asset in queryset:
+                    report_fault(
+                        asset,
+                        reported_by=form.cleaned_data["reported_by"],
+                        description=form.cleaned_data["description"],
+                        severity=form.cleaned_data["severity"],
+                    )
+                    count += 1
+                self.message_user(
+                    request, f"Fejlmeldte {count} enhed(er).", level=messages.SUCCESS
+                )
+                return None
+        else:
+            form = ReportFaultForm(initial={"reported_by": request.user.get_username()})
+
+        return render(
+            request,
+            "admin/assets/report_fault.html",
+            {
+                **self.admin_site.each_context(request),
+                "title": "Fejlmeld enheder",
+                "assets": queryset,
+                "form": form,
+                "action": "report_fault_action",
+                "selected": queryset.values_list("pk", flat=True),
+                "opts": self.model._meta,
+            },
+        )
+
+    @admin.action(description="Send til service")
+    def send_to_service_action(self, request, queryset):
+        count = sum(1 for asset in queryset if send_to_service(asset))
+        self.message_user(request, f"Sendte {count} enhed(er) til service.")
+
+    @admin.action(description="Sæt til tilgængelig")
+    def return_to_available_action(self, request, queryset):
+        count = 0
+        for asset in queryset:
+            before = asset.status
+            return_to_available(asset)
+            if asset.status != before:
+                count += 1
+        self.message_user(request, f"{count} enhed(er) sat til tilgængelig.")
 
 
 @admin.register(CustomFieldDefinition)

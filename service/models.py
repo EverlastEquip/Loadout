@@ -1,6 +1,6 @@
 from django.db import models
 
-from core.enums import FaultSeverity, FaultStatus, ServiceRecordType
+from core.enums import FaultSeverity, FaultStatus, ServiceRecordType, Status
 
 
 class ServiceRecord(models.Model):
@@ -65,3 +65,20 @@ class FaultReport(models.Model):
 
     def __str__(self):
         return f"{self.asset.asset_tag} – {self.get_severity_display()} ({self.get_status_display()})"
+
+    def save(self, *args, **kwargs):
+        # Reporting a fault sets the asset to faulty (spec §4.11). Only on
+        # creation of an open report, and never for a retired asset.
+        is_new = self._state.adding
+        super().save(*args, **kwargs)
+        if is_new and self.status in (FaultStatus.OPEN, FaultStatus.IN_PROGRESS):
+            asset = self.asset
+            if asset.status not in (Status.FAULTY, Status.RETIRED):
+                asset.status = Status.FAULTY
+                asset.save(update_fields=["status", "updated_at"])
+
+    def resolve(self, *, resolution="", return_to=Status.AVAILABLE):
+        """Resolve this fault, returning the asset when appropriate."""
+        from service.services import resolve_fault
+
+        return resolve_fault(self, resolution=resolution, return_to=return_to)
