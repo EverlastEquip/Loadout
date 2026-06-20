@@ -1,0 +1,23 @@
+/* Small Loadout-specific tweaks on top of Pico (classless). */
+
+/* Keep the inline QR a sensible size on detail pages. */
+.qr svg {
+    width: 140px;
+    height: 140px;
+}
+
+/* Inline "generate" forms shouldn't add big vertical gaps. */
+.actions form {
+    margin: 0;
+}
+
+.actions button {
+    width: auto;
+    display: inline-block;
+    padding: 0.25rem 0.75rem;
+}
+
+/* Tables read better left-aligned and compact. */
+main table {
+    font-size: 0.95rem;
+}
