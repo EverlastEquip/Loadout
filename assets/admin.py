@@ -1,3 +1,148 @@
-from django.contrib import admin
+from django import forms
+from django.contrib import admin, messages
+from django.db.models import Q
+from django.shortcuts import render
 
-# Register your models here.
+from assets.models import (
+    Asset,
+    AssetType,
+    Category,
+    CustomFieldDefinition,
+    CustomFieldValue,
+)
+from core.enums import CustomFieldAppliesTo, Status
+from locations.models import Location, Spot
+
+
+@admin.register(Category)
+class CategoryAdmin(admin.ModelAdmin):
+    list_display = ("name", "parent")
+    list_filter = ("parent",)
+    search_fields = ("name",)
+
+
+class AddUnitsForm(forms.Form):
+    """Intermediate form for the bulk-add action (spec §5/§6)."""
+
+    quantity = forms.IntegerField(min_value=1, max_value=500, label="Antal enheder")
+    status = forms.ChoiceField(
+        choices=Status.choices, initial=Status.AVAILABLE, label="Status"
+    )
+    location = forms.ModelChoiceField(
+        queryset=Location.objects.all(), required=False, label="Lokation"
+    )
+    spot = forms.ModelChoiceField(
+        queryset=Spot.objects.all(), required=False, label="Plads"
+    )
+
+    def clean(self):
+        cleaned = super().clean()
+        spot = cleaned.get("spot")
+        location = cleaned.get("location")
+        if spot and not location:
+            self.add_error("spot", "Vælg en lokation for pladsen.")
+        elif spot and location and spot.location_id != location.id:
+            self.add_error("spot", "Pladsen hører ikke til den valgte lokation.")
+        return cleaned
+
+
+@admin.register(AssetType)
+class AssetTypeAdmin(admin.ModelAdmin):
+    list_display = ("name", "category", "manufacturer", "unit_count", "available_count")
+    list_filter = ("category", "manufacturer")
+    search_fields = ("name", "manufacturer", "model_number")
+    actions = ["add_units"]
+
+    @admin.display(description="enheder")
+    def unit_count(self, obj):
+        return obj.unit_count
+
+    @admin.display(description="tilgængelige")
+    def available_count(self, obj):
+        return obj.available_count
+
+    @admin.action(description="Tilføj N enheder til valgt type")
+    def add_units(self, request, queryset):
+        if queryset.count() != 1:
+            self.message_user(
+                request, "Vælg præcis én type ad gangen.", level=messages.ERROR
+            )
+            return None
+
+        asset_type = queryset.first()
+        if "apply" in request.POST:
+            form = AddUnitsForm(request.POST)
+            if form.is_valid():
+                n = form.cleaned_data["quantity"]
+                status = form.cleaned_data["status"]
+                location = form.cleaned_data["location"]
+                spot = form.cleaned_data["spot"]
+                for _ in range(n):
+                    Asset.objects.create(
+                        asset_type=asset_type,
+                        status=status,
+                        location=location,
+                        spot=spot,
+                    )
+                self.message_user(
+                    request,
+                    f"Oprettede {n} enhed(er) af typen '{asset_type.name}'.",
+                    level=messages.SUCCESS,
+                )
+                return None
+        else:
+            form = AddUnitsForm()
+
+        return render(
+            request,
+            "admin/assets/add_units.html",
+            {
+                **self.admin_site.each_context(request),
+                "title": "Tilføj enheder",
+                "asset_type": asset_type,
+                "form": form,
+                "action": "add_units",
+                "selected": queryset.values_list("pk", flat=True),
+                "opts": self.model._meta,
+            },
+        )
+
+
+class AssetCustomFieldValueInline(admin.TabularInline):
+    """Custom field values rendered on the Asset form (spec §6)."""
+
+    model = CustomFieldValue
+    fk_name = "asset"
+    extra = 1
+    verbose_name = "custom feltværdi"
+    verbose_name_plural = "custom feltværdier"
+
+    def formfield_for_foreignkey(self, db_field, request, **kwargs):
+        if db_field.name == "definition":
+            # Show only definitions that can apply to an asset.
+            kwargs["queryset"] = db_field.related_model.objects.filter(
+                Q(applies_to=CustomFieldAppliesTo.ASSET)
+                | Q(applies_to=CustomFieldAppliesTo.ASSET_TYPE)
+            )
+        return super().formfield_for_foreignkey(db_field, request, **kwargs)
+
+
+@admin.register(Asset)
+class AssetAdmin(admin.ModelAdmin):
+    list_display = ("asset_tag", "asset_type", "status", "effective_location", "container")
+    list_filter = ("status", "asset_type__category", "asset_type", "location")
+    search_fields = ("asset_tag", "serial_number", "asset_type__name")
+    readonly_fields = ("asset_tag", "created_at", "updated_at")
+    autocomplete_fields = ("asset_type", "location", "spot", "container")
+    inlines = [AssetCustomFieldValueInline]
+
+    @admin.display(description="placering")
+    def effective_location(self, obj):
+        return obj.effective_location
+
+
+@admin.register(CustomFieldDefinition)
+class CustomFieldDefinitionAdmin(admin.ModelAdmin):
+    list_display = ("name", "field_type", "applies_to", "target_asset_type", "required")
+    list_filter = ("field_type", "applies_to", "required")
+    search_fields = ("name",)
