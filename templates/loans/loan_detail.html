@@ -1,0 +1,51 @@
+{% extends "base.html" %}
+
+{% block title %}{{ loan.code }}{% endblock %}
+
+{% block content %}
+    <p><a href="{% url 'loans:loan_list' %}">&larr; Udlejninger</a></p>
+    <h1>{{ loan.code }}</h1>
+
+    <dl>
+        <dt>Art</dt><dd>{{ loan.get_kind_display }}</dd>
+        <dt>Status</dt>
+        <dd>
+            {{ loan.get_status_display }}
+            {% if loan.status == 'overdue' or loan.is_overdue %}<strong>(overskredet)</strong>{% endif %}
+        </dd>
+        {% if loan.customer %}<dt>Kunde</dt><dd>{{ loan.customer.name }}</dd>{% endif %}
+        {% if loan.job_reference %}<dt>Jobreference</dt><dd>{{ loan.job_reference }}</dd>{% endif %}
+        <dt>Udleveret</dt><dd>{{ loan.checked_out_at|date:"Y-m-d H:i"|default:"–" }}</dd>
+        <dt>Forventet retur</dt><dd>{{ loan.due_at|date:"Y-m-d H:i"|default:"–" }}</dd>
+        <dt>Returneret</dt><dd>{{ loan.returned_at|date:"Y-m-d H:i"|default:"–" }}</dd>
+    </dl>
+
+    <h2>Kasser</h2>
+    {% if containers %}
+        <ul>
+            {% for container in containers %}
+                <li><a href="{% url 'containers:container_detail' container.pk %}">{{ container.code }}</a> – {{ container.name }}</li>
+            {% endfor %}
+        </ul>
+    {% else %}
+        <p>Ingen kasser.</p>
+    {% endif %}
+
+    <h2>Enheder (inkl. kassernes indhold)</h2>
+    {% if assets %}
+        <table>
+            <thead><tr><th>Enhedskode</th><th>Type</th><th>Status</th></tr></thead>
+            <tbody>
+                {% for asset in assets %}
+                    <tr>
+                        <td><a href="{% url 'assets:asset_detail' asset.pk %}">{{ asset.asset_tag }}</a></td>
+                        <td>{{ asset.asset_type.name }}</td>
+                        <td>{{ asset.get_status_display }}</td>
+                    </tr>
+                {% endfor %}
+            </tbody>
+        </table>
+    {% else %}
+        <p>Ingen enheder.</p>
+    {% endif %}
+{% endblock %}

@@ -13,6 +13,7 @@
             <nav>
                 <a href="{% url 'assets:inventory' %}">Lagerstatus</a>
                 <a href="{% url 'locations:location_list' %}">Lokationer</a>
+                <a href="{% url 'loans:loan_list' %}">Udlejninger</a>
                 <a href="{% url 'admin:index' %}">Administration</a>
             </nav>
             <span>{{ user.get_username }}</span>

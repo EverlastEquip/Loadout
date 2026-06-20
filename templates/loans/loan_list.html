@@ -1,0 +1,30 @@
+{% extends "base.html" %}
+
+{% block title %}Udlejninger{% endblock %}
+
+{% block content %}
+    <h1>Udlejninger</h1>
+    <table>
+        <thead>
+            <tr><th>Kode</th><th>Art</th><th>Status</th><th>Kunde / job</th><th>Forventet retur</th></tr>
+        </thead>
+        <tbody>
+            {% for loan in loans %}
+                <tr>
+                    <td><a href="{% url 'loans:loan_detail' loan.pk %}">{{ loan.code }}</a></td>
+                    <td>{{ loan.get_kind_display }}</td>
+                    <td>
+                        {{ loan.get_status_display }}
+                        {% if loan.status == 'overdue' or loan.is_overdue %}
+                            <strong>(overskredet)</strong>
+                        {% endif %}
+                    </td>
+                    <td>{{ loan.customer.name|default:loan.job_reference|default:"–" }}</td>
+                    <td>{{ loan.due_at|date:"Y-m-d H:i"|default:"–" }}</td>
+                </tr>
+            {% empty %}
+                <tr><td colspan="5">Ingen udlejninger endnu.</td></tr>
+            {% endfor %}
+        </tbody>
+    </table>
+{% endblock %}
