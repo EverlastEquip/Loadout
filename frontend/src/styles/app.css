@@ -1,0 +1,23 @@
+/* Minimal app-shell tweaks on top of Pico (layout/shell only). */
+
+header.container nav a.active {
+  font-weight: bold;
+}
+
+.qr svg,
+.qr img {
+  width: 140px;
+  height: 140px;
+}
+
+/* Compact action rows. */
+.actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem;
+  align-items: center;
+}
+
+table {
+  font-size: 0.95rem;
+}
