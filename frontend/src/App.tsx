@@ -11,6 +11,10 @@ import { ContainerDetail } from "./features/containers/ContainerDetail";
 import { Loans } from "./features/loans/Loans";
 import { LoanCreate } from "./features/loans/LoanCreate";
 import { LoanDetail } from "./features/loans/LoanDetail";
+import { PickLists } from "./features/picklists/PickLists";
+import { PickListCreate } from "./features/picklists/PickListCreate";
+import { PickListDetail } from "./features/picklists/PickListDetail";
+import { Scan } from "./features/scan/Scan";
 import { Loading, Placeholder } from "./components/ui";
 
 export function App() {
@@ -37,8 +41,10 @@ export function App() {
         <Route path="loans" element={<Loans />} />
         <Route path="loans/new" element={<LoanCreate />} />
         <Route path="loans/:id" element={<LoanDetail />} />
-        <Route path="picklists" element={<Placeholder title="Pluklister" />} />
-        <Route path="scan" element={<Placeholder title="Scan / opslag" />} />
+        <Route path="picklists" element={<PickLists />} />
+        <Route path="picklists/new" element={<PickListCreate />} />
+        <Route path="picklists/:id" element={<PickListDetail />} />
+        <Route path="scan" element={<Scan />} />
         <Route path="*" element={<Placeholder title="Ikke fundet" />} />
       </Route>
     </Routes>
