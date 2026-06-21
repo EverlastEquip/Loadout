@@ -3,6 +3,9 @@ import { useAuth } from "./auth/AuthContext";
 import { Login } from "./auth/Login";
 import { Layout } from "./components/Layout";
 import { Dashboard } from "./features/Dashboard";
+import { Inventory } from "./features/inventory/Inventory";
+import { AssetTypeDetail } from "./features/inventory/AssetTypeDetail";
+import { AssetDetail } from "./features/assets/AssetDetail";
 import { Loading, Placeholder } from "./components/ui";
 
 export function App() {
@@ -21,9 +24,9 @@ export function App() {
     <Routes>
       <Route element={<Layout />}>
         <Route index element={<Dashboard />} />
-        <Route path="inventory" element={<Placeholder title="Lagerstatus" />} />
-        <Route path="types/:id" element={<Placeholder title="Type" />} />
-        <Route path="assets/:id" element={<Placeholder title="Enhed" />} />
+        <Route path="inventory" element={<Inventory />} />
+        <Route path="types/:id" element={<AssetTypeDetail />} />
+        <Route path="assets/:id" element={<AssetDetail />} />
         <Route path="containers" element={<Placeholder title="Kasser" />} />
         <Route path="containers/:id" element={<Placeholder title="Kasse" />} />
         <Route path="loans" element={<Placeholder title="Udlejninger" />} />
