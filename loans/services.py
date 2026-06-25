@@ -9,17 +9,30 @@ from django.core.exceptions import ValidationError
 from django.utils import timezone
 
 from core.enums import LoanStatus, Status
-from loans.models import Loan
+from loans.models import Loan, LoanLine
 from service.services import OPEN_FAULT_STATES
 
 
-def bulk_quantity_on_loan(asset_type):
-    """Total bulk quantity of a type currently out on open loans (MS11 §4).
+OPEN_LOAN_STATES = [LoanStatus.OUT, LoanStatus.OVERDUE]
 
-    Slice-1 stub: returns 0 until LoanLine gains asset_type+quantity in slice 4,
-    where this is replaced by the real aggregate over open loans.
-    """
-    return 0
+
+def bulk_quantity_on_loan(asset_type):
+    """Total bulk quantity of a type currently out on open loans (MS11 §4)."""
+    from django.db.models import Sum
+
+    total = LoanLine.objects.filter(
+        asset_type=asset_type, loan__status__in=OPEN_LOAN_STATES
+    ).aggregate(n=Sum("quantity"))["n"]
+    return total or 0
+
+
+def _revert_asset(asset):
+    """Return a unit to available, or faulty if it has open faults; skip retired."""
+    if asset.status == Status.RETIRED:
+        return
+    has_open_fault = asset.fault_reports.filter(status__in=OPEN_FAULT_STATES).exists()
+    asset.status = Status.FAULTY if has_open_fault else Status.AVAILABLE
+    asset.save(update_fields=["status", "updated_at"])
 
 
 def affected_items(loan):
@@ -42,20 +55,72 @@ def affected_items(loan):
 
 
 def check_out_loan(loan, *, when=None):
-    """Mark a reserved loan as out; its items become ``on_loan`` (spec §5.6)."""
+    """Mark a reserved loan as out, allocating/decrementing per line (MS11 §4).
+
+    Branches by tracking mode for type+qty lines: a serialized type allocates N
+    specific available units (recorded as LoanAllocations, status -> on_loan); a
+    bulk type just needs N available in stock. All shortfalls are validated
+    *before* any mutation, so a blocked check-out changes nothing.
+    """
+    from assets.models import AssetType
+    from loans.models import LoanAllocation
+
     if loan.status != LoanStatus.RESERVED:
         raise ValidationError("Kun en reserveret udlejning kan udleveres.")
     when = when or timezone.now()
-    assets, containers = affected_items(loan)
 
-    for asset in assets:
+    direct_assets, container_objs, allocations = [], [], []
+    used_ids = set()
+    bulk_demand = {}
+
+    for line in loan.lines.select_related("asset", "container", "asset_type"):
+        if line.asset_id:
+            direct_assets.append(line.asset)
+        elif line.container_id:
+            container_objs.append(line.container)
+        elif line.asset_type_id:
+            at = line.asset_type
+            if at.is_bulk:
+                bulk_demand[at.id] = bulk_demand.get(at.id, 0) + line.quantity
+            else:
+                units = list(
+                    at.assets.filter(status=Status.AVAILABLE)
+                    .exclude(id__in=used_ids)
+                    .order_by("id")[: line.quantity]
+                )
+                if len(units) < line.quantity:
+                    raise ValidationError(
+                        f"Ikke nok ledige '{at.name}' "
+                        f"(mangler {line.quantity - len(units)})."
+                    )
+                used_ids.update(u.id for u in units)
+                allocations.append((line, units))
+
+    for type_id, qty in bulk_demand.items():
+        at = AssetType.objects.get(id=type_id)
+        if at.quantity_available < qty:
+            raise ValidationError(
+                f"Ikke nok '{at.name}' på lager (mangler {qty - at.quantity_available})."
+            )
+
+    # All validated — now mutate.
+    for asset in direct_assets:
         if asset.status != Status.RETIRED:
             asset.status = Status.ON_LOAN
             asset.save(update_fields=["status", "updated_at"])
-    for container in containers:
+    for container in container_objs:
         if container.status != Status.RETIRED:
             container.status = Status.ON_LOAN
             container.save(update_fields=["status"])
+        for asset in container.assets.all():
+            if asset.status != Status.RETIRED:
+                asset.status = Status.ON_LOAN
+                asset.save(update_fields=["status", "updated_at"])
+    for line, units in allocations:
+        for unit in units:
+            unit.status = Status.ON_LOAN
+            unit.save(update_fields=["status", "updated_at"])
+            LoanAllocation.objects.create(loan_line=line, asset=unit)
 
     loan.status = LoanStatus.OUT
     loan.checked_out_at = when
@@ -64,28 +129,29 @@ def check_out_loan(loan, *, when=None):
 
 
 def return_loan(loan, *, when=None):
-    """Return an out/overdue loan; items revert to ``available`` (spec §5.6).
+    """Return an out/overdue loan, reversing allocations/decrements (MS11 §4).
 
-    An asset with open faults reported during the loan comes back ``faulty``
-    rather than ``available``, keeping the milestone-4 invariant intact.
+    Serialized units (direct, container contents, and allocated type-line units)
+    revert to available (faulty if a fault was opened during the loan). Bulk
+    lines need no reversal — closing the loan restores their derived quantity.
     """
     if loan.status not in (LoanStatus.OUT, LoanStatus.OVERDUE):
         raise ValidationError("Kun en udleveret udlejning kan returneres.")
     when = when or timezone.now()
-    assets, containers = affected_items(loan)
 
-    for asset in assets:
-        if asset.status == Status.RETIRED:
-            continue
-        has_open_fault = asset.fault_reports.filter(
-            status__in=OPEN_FAULT_STATES
-        ).exists()
-        asset.status = Status.FAULTY if has_open_fault else Status.AVAILABLE
-        asset.save(update_fields=["status", "updated_at"])
-    for container in containers:
-        if container.status != Status.RETIRED:
-            container.status = Status.AVAILABLE
-            container.save(update_fields=["status"])
+    for line in loan.lines.select_related("asset", "container", "asset_type"):
+        if line.asset_id:
+            _revert_asset(line.asset)
+        elif line.container_id:
+            if line.container.status != Status.RETIRED:
+                line.container.status = Status.AVAILABLE
+                line.container.save(update_fields=["status"])
+            for asset in line.container.assets.all():
+                _revert_asset(asset)
+        elif line.asset_type_id and not line.asset_type.is_bulk:
+            # Revert the specific allocated units (keep allocation rows as history).
+            for alloc in line.allocations.select_related("asset"):
+                _revert_asset(alloc.asset)
 
     loan.status = LoanStatus.RETURNED
     loan.returned_at = when

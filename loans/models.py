@@ -89,6 +89,17 @@ class LoanLine(models.Model):
     loan = models.ForeignKey(
         Loan, on_delete=models.CASCADE, related_name="lines", verbose_name="udlejning"
     )
+    # A line is exactly one of: a type + quantity, a specific asset, or a
+    # container (MS11 §4).
+    asset_type = models.ForeignKey(
+        "assets.AssetType",
+        on_delete=models.PROTECT,
+        null=True,
+        blank=True,
+        related_name="loan_lines",
+        verbose_name="type",
+    )
+    quantity = models.PositiveIntegerField("antal", default=1)
     asset = models.ForeignKey(
         "assets.Asset",
         on_delete=models.PROTECT,
@@ -110,15 +121,42 @@ class LoanLine(models.Model):
         verbose_name = "udlejningslinje"
         verbose_name_plural = "udlejningslinjer"
         constraints = [
-            # A line is either an asset line or a container line.
+            # Exactly one of: asset_type (+ qty), a specific asset, a container.
             models.CheckConstraint(
-                name="loanline_asset_xor_container",
+                name="loanline_one_target",
                 condition=(
-                    models.Q(asset__isnull=False, container__isnull=True)
-                    | models.Q(asset__isnull=True, container__isnull=False)
+                    models.Q(asset_type__isnull=False, asset__isnull=True, container__isnull=True)
+                    | models.Q(asset_type__isnull=True, asset__isnull=False, container__isnull=True)
+                    | models.Q(asset_type__isnull=True, asset__isnull=True, container__isnull=False)
                 ),
             ),
         ]
 
     def __str__(self):
-        return f"{self.loan.code}: {self.asset or self.container}"
+        target = self.asset or self.container or self.asset_type
+        return f"{self.loan.code}: {target}"
+
+
+class LoanAllocation(models.Model):
+    """A specific serialized unit allocated to a type+qty loan line (MS11 §4).
+
+    Created at check-out so per-unit tracking is preserved even for type lines;
+    the unit's status reverts at return while the allocation row stays as history.
+    """
+
+    loan_line = models.ForeignKey(
+        LoanLine, on_delete=models.CASCADE, related_name="allocations", verbose_name="linje"
+    )
+    asset = models.ForeignKey(
+        "assets.Asset",
+        on_delete=models.PROTECT,
+        related_name="loan_allocations",
+        verbose_name="enhed",
+    )
+
+    class Meta:
+        verbose_name = "udlejningsallokering"
+        verbose_name_plural = "udlejningsallokeringer"
+
+    def __str__(self):
+        return f"{self.loan_line_id} -> {self.asset.number}"

@@ -90,8 +90,16 @@ export function LoanDetail() {
           <li key={line.id}>
             {line.container ? (
               <Link to={`/containers/${line.container}`}>Kasse {line.container_code}</Link>
+            ) : line.asset ? (
+              <Link to={`/assets/${line.asset}`}>Enhed {line.asset_number}</Link>
             ) : (
-              <Link to={`/assets/${line.asset}`}>{line.asset_tag}</Link>
+              <>
+                {line.quantity}× {line.asset_type_name}{" "}
+                {line.tracking_mode === "bulk" ? "(bulk)" : "(per enhed)"}
+                {line.allocated_numbers.length > 0 && (
+                  <small> — tildelt: {line.allocated_numbers.join(", ")}</small>
+                )}
+              </>
             )}
           </li>
         ))}

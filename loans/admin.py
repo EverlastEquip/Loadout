@@ -14,7 +14,8 @@ class CustomerAdmin(admin.ModelAdmin):
 class LoanLineInline(admin.TabularInline):
     model = LoanLine
     extra = 1
-    autocomplete_fields = ("asset", "container")
+    fields = ("asset_type", "quantity", "asset", "container")
+    autocomplete_fields = ("asset_type", "asset", "container")
 
 
 @admin.register(Loan)

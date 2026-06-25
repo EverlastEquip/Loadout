@@ -107,6 +107,7 @@ export interface AssetSummary {
 export interface Container {
   id: number;
   code: string;
+  number: number | null;
   name: string;
   kind: string;
   kind_display: string;
@@ -127,15 +128,21 @@ export interface Container {
 
 export interface LoanLine {
   id: number;
+  asset_type: number | null;
+  asset_type_name: string | null;
+  tracking_mode: TrackingMode | null;
+  quantity: number;
   asset: number | null;
+  asset_number: number | null;
   container: number | null;
-  asset_tag: string | null;
-  container_code: string | null;
+  container_code: number | null;
+  allocated_numbers: number[];
 }
 
 export interface Loan {
   id: number;
   code: string;
+  number: number | null;
   kind: string;
   kind_display: string;
   customer: number | null;
@@ -200,6 +207,7 @@ export interface PickListLine {
 export interface PickList {
   id: number;
   code: string;
+  number: number | null;
   kind: string;
   kind_display: string;
   title: string;

@@ -253,12 +253,22 @@ class CustomerSerializer(serializers.ModelSerializer):
 
 
 class LoanLineSerializer(serializers.ModelSerializer):
-    asset_tag = serializers.CharField(source="asset.asset_tag", read_only=True, default=None)
-    container_code = serializers.CharField(source="container.code", read_only=True, default=None)
+    asset_number = serializers.IntegerField(source="asset.number", read_only=True, default=None)
+    container_code = serializers.IntegerField(source="container.number", read_only=True, default=None)
+    asset_type_name = serializers.CharField(source="asset_type.name", read_only=True, default=None)
+    tracking_mode = serializers.CharField(source="asset_type.tracking_mode", read_only=True, default=None)
+    allocated_numbers = serializers.SerializerMethodField()
 
     class Meta:
         model = LoanLine
-        fields = ["id", "asset", "container", "asset_tag", "container_code"]
+        fields = [
+            "id", "asset_type", "asset_type_name", "tracking_mode", "quantity",
+            "asset", "asset_number", "container", "container_code",
+            "allocated_numbers",
+        ]
+
+    def get_allocated_numbers(self, obj):
+        return [a.asset.number for a in obj.allocations.select_related("asset")]
 
 
 class LoanSerializer(serializers.ModelSerializer):

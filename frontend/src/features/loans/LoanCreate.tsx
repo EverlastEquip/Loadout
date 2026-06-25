@@ -2,12 +2,15 @@ import { useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { Link, useNavigate } from "react-router-dom";
 import { api } from "../../api/client";
-import type { Asset, Container, Customer, Loan, Paginated } from "../../api/types";
+import type { Asset, AssetType, Container, Customer, Loan, Paginated } from "../../api/types";
 import { ErrorView } from "../../components/ui";
+import { CustomerQuickAdd } from "./CustomerQuickAdd";
 
 interface PendingLine {
   key: string;
   label: string;
+  asset_type?: number;
+  quantity?: number;
   asset?: number;
   container?: number;
 }
@@ -20,22 +23,26 @@ export function LoanCreate() {
   const [jobReference, setJobReference] = useState("");
   const [dueAt, setDueAt] = useState("");
   const [term, setTerm] = useState("");
+  const [qty, setQty] = useState<Record<number, number>>({});
   const [lines, setLines] = useState<PendingLine[]>([]);
 
   const customers = useQuery({
     queryKey: ["customers"],
     queryFn: () => api<Paginated<Customer>>("/customers/"),
   });
+  const typeHits = useQuery({
+    queryKey: ["loan-types", term],
+    queryFn: () => api<Paginated<AssetType>>("/asset-types/", { params: { search: term } }),
+    enabled: term.trim().length >= 2,
+  });
   const assetHits = useQuery({
     queryKey: ["loan-assets", term],
-    queryFn: () =>
-      api<Paginated<Asset>>("/assets/", { params: { search: term, status: "available" } }),
+    queryFn: () => api<Paginated<Asset>>("/assets/", { params: { search: term, status: "available" } }),
     enabled: term.trim().length >= 2,
   });
   const containerHits = useQuery({
     queryKey: ["loan-containers", term],
-    queryFn: () =>
-      api<Paginated<Container>>("/containers/", { params: { search: term, status: "available" } }),
+    queryFn: () => api<Paginated<Container>>("/containers/", { params: { search: term, status: "available" } }),
     enabled: term.trim().length >= 2,
   });
 
@@ -48,7 +55,12 @@ export function LoanCreate() {
           customer: kind === "rental" && customer ? Number(customer) : null,
           job_reference: kind === "internal" ? jobReference : "",
           due_at: dueAt ? new Date(dueAt).toISOString() : null,
-          lines: lines.map((l) => ({ asset: l.asset ?? null, container: l.container ?? null })),
+          lines: lines.map((l) => ({
+            asset_type: l.asset_type ?? null,
+            quantity: l.quantity ?? 1,
+            asset: l.asset ?? null,
+            container: l.container ?? null,
+          })),
         },
       }),
     onSuccess: (loan) => {
@@ -57,22 +69,14 @@ export function LoanCreate() {
     },
   });
 
-  function addAsset(a: Asset) {
-    const key = `a${a.id}`;
-    if (lines.some((l) => l.key === key)) return;
-    setLines([...lines, { key, label: `${a.asset_tag} – ${a.asset_type_name}`, asset: a.id }]);
-  }
-  function addContainer(c: Container) {
-    const key = `c${c.id}`;
-    if (lines.some((l) => l.key === key)) return;
-    setLines([...lines, { key, label: `Kasse ${c.code} – ${c.name}`, container: c.id }]);
-  }
+  const add = (line: PendingLine) => {
+    if (lines.some((l) => l.key === line.key)) return;
+    setLines([...lines, line]);
+  };
 
   return (
     <>
-      <p>
-        <Link to="/loans">&larr; Udlejninger</Link>
-      </p>
+      <p><Link to="/loans">&larr; Udlejninger</Link></p>
       <h1>Ny udlejning</h1>
 
       <fieldset>
@@ -86,14 +90,20 @@ export function LoanCreate() {
         {kind === "rental" ? (
           <label>
             Kunde
-            <select value={customer} onChange={(e) => setCustomer(e.target.value)}>
-              <option value="">– vælg –</option>
-              {customers.data?.results.map((c) => (
-                <option key={c.id} value={c.id}>
-                  {c.name}
-                </option>
-              ))}
-            </select>
+            <div className="actions">
+              <select value={customer} onChange={(e) => setCustomer(e.target.value)}>
+                <option value="">– vælg –</option>
+                {customers.data?.results.map((c) => (
+                  <option key={c.id} value={c.id}>{c.name}</option>
+                ))}
+              </select>
+              <CustomerQuickAdd
+                onCreated={(c) => {
+                  qc.invalidateQueries({ queryKey: ["customers"] });
+                  setCustomer(String(c.id));
+                }}
+              />
+            </div>
           </label>
         ) : (
           <label>
@@ -113,13 +123,7 @@ export function LoanCreate() {
           {lines.map((l) => (
             <li key={l.key}>
               {l.label}{" "}
-              <a
-                href="#"
-                onClick={(e) => {
-                  e.preventDefault();
-                  setLines(lines.filter((x) => x.key !== l.key));
-                }}
-              >
+              <a href="#" onClick={(e) => { e.preventDefault(); setLines(lines.filter((x) => x.key !== l.key)); }}>
                 fjern
               </a>
             </li>
@@ -129,34 +133,42 @@ export function LoanCreate() {
         <p>Ingen emner tilføjet endnu.</p>
       )}
 
-      <input
-        type="search"
-        placeholder="Søg enhed eller kasse (kode/navn)…"
-        value={term}
-        onChange={(e) => setTerm(e.target.value)}
-      />
-      {(assetHits.data || containerHits.data) && term.trim().length >= 2 && (
+      <input type="search" placeholder="Søg type, enhed eller kasse…" value={term} onChange={(e) => setTerm(e.target.value)} />
+      {term.trim().length >= 2 && (
         <table>
           <tbody>
-            {assetHits.data?.results.map((a) => (
-              <tr key={`a${a.id}`}>
-                <td>{a.asset_tag}</td>
-                <td>{a.asset_type_name}</td>
+            {typeHits.data?.results.map((t) => (
+              <tr key={`t${t.id}`}>
+                <td>Type: {t.name} {t.tracking_mode === "bulk" ? "(bulk)" : "(per enhed)"}</td>
                 <td>
-                  <button className="secondary outline" onClick={() => addAsset(a)}>
+                  <input type="number" min={1} value={qty[t.id] ?? 1} style={{ width: "5rem" }}
+                    onChange={(e) => setQty({ ...qty, [t.id]: Number(e.target.value) })} />
+                </td>
+                <td>
+                  <button className="secondary outline" onClick={() =>
+                    add({ key: `t${t.id}`, label: `${qty[t.id] ?? 1}× ${t.name}`, asset_type: t.id, quantity: qty[t.id] ?? 1 })}>
                     Tilføj
                   </button>
                 </td>
               </tr>
             ))}
+            {assetHits.data?.results.map((a) => (
+              <tr key={`a${a.id}`}>
+                <td>Enhed: {a.number} – {a.asset_type_name}</td>
+                <td></td>
+                <td>
+                  <button className="secondary outline" onClick={() =>
+                    add({ key: `a${a.id}`, label: `Enhed ${a.number}`, asset: a.id })}>Tilføj</button>
+                </td>
+              </tr>
+            ))}
             {containerHits.data?.results.map((c) => (
               <tr key={`c${c.id}`}>
-                <td>Kasse {c.code}</td>
-                <td>{c.name}</td>
+                <td>Kasse: {c.number} – {c.name}</td>
+                <td></td>
                 <td>
-                  <button className="secondary outline" onClick={() => addContainer(c)}>
-                    Tilføj
-                  </button>
+                  <button className="secondary outline" onClick={() =>
+                    add({ key: `c${c.id}`, label: `Kasse ${c.number}`, container: c.id })}>Tilføj</button>
                 </td>
               </tr>
             ))}
@@ -165,11 +177,7 @@ export function LoanCreate() {
       )}
 
       {create.error && <ErrorView error={create.error} />}
-      <button
-        onClick={() => create.mutate()}
-        aria-busy={create.isPending}
-        disabled={lines.length === 0}
-      >
+      <button onClick={() => create.mutate()} aria-busy={create.isPending} disabled={lines.length === 0}>
         Opret udlejning
       </button>
     </>

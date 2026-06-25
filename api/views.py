@@ -283,7 +283,7 @@ class LoanViewSet(
     viewsets.GenericViewSet,
 ):
     queryset = Loan.objects.select_related("customer").prefetch_related(
-        "lines__asset", "lines__container"
+        "lines__asset", "lines__container", "lines__asset_type", "lines__allocations__asset"
     )
     serializer_class = LoanSerializer
     filterset_fields = ["status", "kind"]
