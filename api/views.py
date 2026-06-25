@@ -33,6 +33,7 @@ from api.serializers import (
 from assets.models import Asset, AssetType, CustomFieldDefinition
 from containers.models import Container
 from containers.services import pack_asset, unpack_asset
+from core.barcode import code128_png_data_uri
 from core.enums import Status
 from core.qr import make_qr_png_data_uri
 from core.resolver import resolve_code
@@ -127,11 +128,11 @@ class AssetViewSet(
         return pdf_response(
             "documents/pdf/label.html",
             {
-                "code": asset.asset_tag,
+                "number": asset.number,
                 "subtitle": asset.asset_type.name,
-                "qr_data_uri": make_qr_png_data_uri(asset.asset_tag),
+                "barcode_data_uri": code128_png_data_uri(asset.number),
             },
-            f"{asset.asset_tag}-label.pdf",
+            f"{asset.number}-label.pdf",
         )
 
 
@@ -184,11 +185,11 @@ class ContainerViewSet(viewsets.ReadOnlyModelViewSet):
         return pdf_response(
             "documents/pdf/label.html",
             {
-                "code": container.code,
+                "number": container.number,
                 "subtitle": container.name,
-                "qr_data_uri": make_qr_png_data_uri(container.code),
+                "barcode_data_uri": code128_png_data_uri(container.number),
             },
-            f"{container.code}-label.pdf",
+            f"{container.number}-label.pdf",
         )
 
 

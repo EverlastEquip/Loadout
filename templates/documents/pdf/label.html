@@ -2,23 +2,18 @@
 <html lang="da">
 <head>
     <meta charset="utf-8">
-    <title>{{ code }}</title>
+    <title>{{ number }}</title>
     <style>
         @page { size: 62mm 40mm; margin: 3mm; }
-        body { font-family: "DejaVu Sans", sans-serif; margin: 0; }
-        .label { display: flex; align-items: center; gap: 3mm; }
-        .label img { width: 30mm; height: 30mm; }
-        .label .text { font-size: 10pt; }
-        .label .code { font-size: 13pt; font-weight: bold; }
+        body { font-family: "DejaVu Sans", sans-serif; margin: 0; text-align: center; }
+        .subtitle { font-size: 10pt; margin-bottom: 1mm; }
+        .barcode img { width: 56mm; height: auto; }
+        .number { font-size: 14pt; font-weight: bold; letter-spacing: 1px; }
     </style>
 </head>
 <body>
-    <div class="label">
-        <img src="{{ qr_data_uri }}" alt="QR {{ code }}">
-        <div class="text">
-            <div class="code">{{ code }}</div>
-            <div>{{ subtitle }}</div>
-        </div>
-    </div>
+    <div class="subtitle">{{ subtitle }}</div>
+    <div class="barcode"><img src="{{ barcode_data_uri }}" alt="Code128 {{ number }}"></div>
+    {% if qr_data_uri %}<img src="{{ qr_data_uri }}" alt="QR" style="width:14mm;height:14mm">{% endif %}
 </body>
 </html>

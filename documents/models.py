@@ -12,8 +12,12 @@ class PickList(models.Model):
     """
 
     code = models.CharField(
-        "kode", max_length=24, unique=True, blank=True,
-        help_text="Genereres automatisk (fx PICK-2026-0017).",
+        "kode (gammel)", max_length=24, unique=True, blank=True,
+        help_text="Tidligere præfiks-kode; bevares for bagudkompatibilitet.",
+    )
+    number = models.PositiveBigIntegerField(
+        "stregkode", null=True, blank=True, unique=True,
+        help_text="Numerisk kode (Code128); genereres automatisk.",
     )
     kind = models.CharField("art", max_length=20, choices=PickListKind.choices)
     title = models.CharField("titel", max_length=200)
@@ -54,6 +58,8 @@ class PickList(models.Model):
     def save(self, *args, **kwargs):
         if not self.code:
             self.code = codes.next_picklist_code()
+        if self.number is None:
+            self.number = codes.next_number("picklist")
         super().save(*args, **kwargs)
 
 

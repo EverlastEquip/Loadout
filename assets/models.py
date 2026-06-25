@@ -103,6 +103,12 @@ class AssetType(models.Model):
     def is_bulk(self):
         return self.tracking_mode == TrackingMode.BULK
 
+    def save(self, *args, **kwargs):
+        # Bulk types get a numeric bin code (MS11 §8); serialized types don't.
+        if self.is_bulk and self.number is None:
+            self.number = codes.next_number("bulk_type")
+        super().save(*args, **kwargs)
+
     def clean(self):
         # A type with existing units can't become bulk (bulk has no units).
         if self.is_bulk and self.pk and self.assets.exists():
@@ -146,8 +152,12 @@ class Asset(models.Model):
     """
 
     asset_tag = models.CharField(
-        "enhedskode", max_length=20, unique=True, blank=True,
-        help_text="Genereres automatisk (fx AST-000123).",
+        "enhedskode (gammel)", max_length=20, unique=True, blank=True,
+        help_text="Tidligere præfiks-kode; bevares for bagudkompatibilitet.",
+    )
+    number = models.PositiveBigIntegerField(
+        "stregkode", null=True, blank=True, unique=True,
+        help_text="Numerisk kode (Code128); genereres automatisk.",
     )
     asset_type = models.ForeignKey(
         AssetType, on_delete=models.PROTECT, related_name="assets", verbose_name="type"
@@ -228,6 +238,8 @@ class Asset(models.Model):
     def save(self, *args, **kwargs):
         if not self.asset_tag:
             self.asset_tag = codes.next_asset_tag()
+        if self.number is None:
+            self.number = codes.next_number("asset")
         super().save(*args, **kwargs)
 
     @property

@@ -12,8 +12,12 @@ class Container(models.Model):
     """
 
     code = models.CharField(
-        "kode", max_length=20, unique=True, blank=True,
-        help_text="Genereres automatisk (fx CASE-0042).",
+        "kode (gammel)", max_length=20, unique=True, blank=True,
+        help_text="Tidligere præfiks-kode; bevares for bagudkompatibilitet.",
+    )
+    number = models.PositiveBigIntegerField(
+        "stregkode", null=True, blank=True, unique=True,
+        help_text="Numerisk kode (Code128); genereres automatisk.",
     )
     name = models.CharField("navn", max_length=150)
     kind = models.CharField(
@@ -54,6 +58,8 @@ class Container(models.Model):
     def save(self, *args, **kwargs):
         if not self.code:
             self.code = codes.next_container_code()
+        if self.number is None:
+            self.number = codes.next_number("container")
         super().save(*args, **kwargs)
 
 

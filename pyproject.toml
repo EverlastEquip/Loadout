@@ -13,6 +13,7 @@ dependencies = [
     "django-filter>=24",          # list filtering on API endpoints
     "drf-spectacular>=0.27",      # OpenAPI schema
     "segno>=1.6",        # QR codes (SVG inline into WeasyPrint)
+    "python-barcode>=0.15",  # numeric Code128 barcodes (MS11 §8)
     "WeasyPrint>=62",    # HTML/CSS -> PDF for pick lists and labels
     "Pillow>=10.0",      # required by AssetType.image (ImageField)
     "gunicorn>=22.0",    # production WSGI server

@@ -43,10 +43,12 @@ class AssetTypeSerializer(serializers.ModelSerializer):
     class Meta:
         model = AssetType
         fields = [
-            "id", "name", "category", "category_name", "manufacturer",
-            "model_number", "description", "unit_count", "available_count",
-            "on_loan_count", "faulty_count",
+            "id", "name", "number", "category", "category_name", "manufacturer",
+            "model_number", "description", "tracking_mode", "quantity_total",
+            "quantity_available", "quantity_on_loan", "location", "spot",
+            "unit_count", "available_count", "on_loan_count", "faulty_count",
         ]
+        read_only_fields = ["number"]
 
 
 class CustomFieldDefinitionSerializer(serializers.ModelSerializer):
@@ -76,12 +78,12 @@ class AssetSerializer(serializers.ModelSerializer):
     class Meta:
         model = Asset
         fields = [
-            "id", "asset_tag", "asset_type", "asset_type_name", "serial_number",
-            "status", "status_display", "location", "spot", "container",
-            "purchase_date", "purchase_price", "notes",
+            "id", "asset_tag", "number", "asset_type", "asset_type_name",
+            "serial_number", "status", "status_display", "location", "spot",
+            "container", "purchase_date", "purchase_price", "notes",
             "effective_location_name", "custom_values", "custom_values_input",
         ]
-        read_only_fields = ["asset_tag"]
+        read_only_fields = ["asset_tag", "number"]
 
     def get_effective_location_name(self, obj):
         loc = obj.effective_location
@@ -137,7 +139,7 @@ class AssetSummarySerializer(serializers.ModelSerializer):
 
     class Meta:
         model = Asset
-        fields = ["id", "asset_tag", "asset_type_name", "status", "status_display"]
+        fields = ["id", "asset_tag", "number", "asset_type_name", "status", "status_display"]
 
 
 class LocationSerializer(serializers.ModelSerializer):
@@ -162,10 +164,10 @@ class ContainerSerializer(serializers.ModelSerializer):
     class Meta:
         model = Container
         fields = [
-            "id", "code", "name", "kind", "kind_display", "status",
+            "id", "code", "number", "name", "kind", "kind_display", "status",
             "status_display", "location", "spot", "notes", "item_count",
         ]
-        read_only_fields = ["code"]
+        read_only_fields = ["code", "number"]
 
     def get_item_count(self, obj):
         return obj.assets.count()
@@ -231,12 +233,12 @@ class LoanSerializer(serializers.ModelSerializer):
     class Meta:
         model = Loan
         fields = [
-            "id", "code", "kind", "kind_display", "customer", "customer_name",
-            "job_reference", "checked_out_at", "due_at", "returned_at",
-            "status", "status_display", "is_overdue", "lines",
+            "id", "code", "number", "kind", "kind_display", "customer",
+            "customer_name", "job_reference", "checked_out_at", "due_at",
+            "returned_at", "status", "status_display", "is_overdue", "lines",
         ]
         # State transitions happen via @actions, not direct writes.
-        read_only_fields = ["code", "checked_out_at", "returned_at", "status"]
+        read_only_fields = ["code", "number", "checked_out_at", "returned_at", "status"]
 
     def create(self, validated_data):
         lines = validated_data.pop("lines", [])
@@ -289,11 +291,11 @@ class PickListSerializer(serializers.ModelSerializer):
     class Meta:
         model = PickList
         fields = [
-            "id", "code", "kind", "kind_display", "title", "status",
+            "id", "code", "number", "kind", "kind_display", "title", "status",
             "status_display", "linked_container", "linked_loan",
             "created_at", "created_by", "lines",
         ]
-        read_only_fields = ["code", "created_at"]
+        read_only_fields = ["code", "number", "created_at"]
 
     def create(self, validated_data):
         lines = validated_data.pop("lines", [])

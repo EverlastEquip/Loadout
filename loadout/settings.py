@@ -55,6 +55,17 @@ ALLOWED_HOSTS = env_list("ALLOWED_HOSTS", ["localhost", "127.0.0.1"])
 # resolver encodes the bare code instead of a full URL.
 BASE_URL = env("BASE_URL", "")
 
+# Numeric barcode bands (MS11 §8). Each entity draws numbers from its own band;
+# the band a number falls in tells the resolver which table to look in. Bases
+# are configurable; keep them far enough apart for expected volumes.
+BARCODE_BANDS = {
+    "asset": int(env("BARCODE_BASE_ASSET", 1_000_000)),
+    "container": int(env("BARCODE_BASE_CONTAINER", 2_000_000)),
+    "loan": int(env("BARCODE_BASE_LOAN", 3_000_000)),
+    "picklist": int(env("BARCODE_BASE_PICKLIST", 4_000_000)),
+    "bulk_type": int(env("BARCODE_BASE_BULK_TYPE", 5_000_000)),
+}
+
 
 # --- Applications ---------------------------------------------------------
 

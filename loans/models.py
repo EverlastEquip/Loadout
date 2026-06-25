@@ -25,8 +25,12 @@ class Loan(models.Model):
     """A rental or internal checkout of assets/containers (spec §4.12)."""
 
     code = models.CharField(
-        "kode", max_length=24, unique=True, blank=True,
-        help_text="Genereres automatisk (fx LOAN-2026-0033).",
+        "kode (gammel)", max_length=24, unique=True, blank=True,
+        help_text="Tidligere præfiks-kode; bevares for bagudkompatibilitet.",
+    )
+    number = models.PositiveBigIntegerField(
+        "stregkode", null=True, blank=True, unique=True,
+        help_text="Numerisk kode (Code128); genereres automatisk.",
     )
     kind = models.CharField("art", max_length=10, choices=LoanKind.choices)
     customer = models.ForeignKey(
@@ -60,6 +64,8 @@ class Loan(models.Model):
     def save(self, *args, **kwargs):
         if not self.code:
             self.code = codes.next_loan_code()
+        if self.number is None:
+            self.number = codes.next_number("loan")
         super().save(*args, **kwargs)
 
     @property
