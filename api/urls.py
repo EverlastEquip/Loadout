@@ -7,6 +7,7 @@ from rest_framework.routers import DefaultRouter
 from api import auth, views
 
 router = DefaultRouter()
+router.register("categories", views.CategoryViewSet, basename="category")
 router.register("asset-types", views.AssetTypeViewSet, basename="asset-type")
 router.register("assets", views.AssetViewSet, basename="asset")
 router.register("containers", views.ContainerViewSet, basename="container")

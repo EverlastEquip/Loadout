@@ -17,18 +17,49 @@ export interface User {
   is_staff: boolean;
 }
 
+export interface Category {
+  id: number;
+  name: string;
+  parent: number | null;
+}
+
+export type TrackingMode = "serialized" | "bulk";
+
 export interface AssetType {
   id: number;
   name: string;
+  number: number | null;
   category: number | null;
   category_name: string | null;
   manufacturer: string;
   model_number: string;
   description: string;
+  tracking_mode: TrackingMode;
+  quantity_total: number;
+  quantity_available: number;
+  quantity_on_loan: number;
+  location: number | null;
+  spot: number | null;
   unit_count: number;
   available_count: number;
   on_loan_count: number;
   faulty_count: number;
+}
+
+export interface StockAdjustment {
+  id: number;
+  delta: number;
+  reason: string;
+  reason_display: string;
+  note: string;
+  quantity_after: number;
+  created_at: string;
+  created_by: string;
+}
+
+export interface AssetTypeDetail extends AssetType {
+  custom_values: CustomValue[];
+  stock_adjustments: StockAdjustment[];
 }
 
 export interface CustomValue {
@@ -41,6 +72,7 @@ export interface CustomValue {
 export interface Asset {
   id: number;
   asset_tag: string;
+  number: number | null;
   asset_type: number;
   asset_type_name: string;
   serial_number: string;
@@ -66,6 +98,7 @@ export interface PackLine {
 export interface AssetSummary {
   id: number;
   asset_tag: string;
+  number: number | null;
   asset_type_name: string;
   status: Status;
   status_display: string;

@@ -14,6 +14,7 @@ from assets.models import (
     Category,
     CustomFieldDefinition,
     CustomFieldValue,
+    StockAdjustment,
 )
 from containers.models import Container, PackListItem
 from containers.services import compare_packlist
@@ -63,6 +64,43 @@ class CustomFieldDefinitionSerializer(serializers.ModelSerializer):
 
     def get_options_list(self, obj):
         return obj.option_list()
+
+
+class StockAdjustmentSerializer(serializers.ModelSerializer):
+    reason_display = serializers.CharField(source="get_reason_display", read_only=True)
+
+    class Meta:
+        model = StockAdjustment
+        fields = [
+            "id", "delta", "reason", "reason_display", "note",
+            "quantity_after", "created_at", "created_by",
+        ]
+
+
+class AssetTypeDetailSerializer(AssetTypeSerializer):
+    """Bulk drill-in extras: type-level custom values + stock-adjustment log."""
+
+    custom_values = serializers.SerializerMethodField()
+    stock_adjustments = serializers.SerializerMethodField()
+
+    class Meta(AssetTypeSerializer.Meta):
+        fields = AssetTypeSerializer.Meta.fields + ["custom_values", "stock_adjustments"]
+
+    def get_custom_values(self, obj):
+        return [
+            {
+                "definition": v.definition_id,
+                "definition_name": v.definition.name,
+                "field_type": v.definition.field_type,
+                "value": v.value,
+            }
+            for v in obj.custom_field_values.select_related("definition").all()
+        ]
+
+    def get_stock_adjustments(self, obj):
+        return StockAdjustmentSerializer(
+            obj.stock_adjustments.all()[:50], many=True
+        ).data
 
 
 class AssetSerializer(serializers.ModelSerializer):

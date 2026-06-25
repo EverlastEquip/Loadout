@@ -18,7 +18,9 @@ from rest_framework.response import Response
 
 from api.serializers import (
     AssetSerializer,
+    AssetTypeDetailSerializer,
     AssetTypeSerializer,
+    CategorySerializer,
     ContainerDetailSerializer,
     ContainerSerializer,
     CustomerSerializer,
@@ -30,7 +32,7 @@ from api.serializers import (
     ServiceRecordSerializer,
     SpotSerializer,
 )
-from assets.models import Asset, AssetType, CustomFieldDefinition
+from assets.models import Asset, AssetType, Category, CustomFieldDefinition
 from containers.models import Container
 from containers.services import pack_asset, unpack_asset
 from core.barcode import code128_png_data_uri
@@ -58,22 +60,91 @@ def pdf_response(template, context, filename):
     return response
 
 
+class CategoryViewSet(viewsets.ReadOnlyModelViewSet):
+    """Categories for inventory filters (managed in admin)."""
+
+    queryset = Category.objects.order_by("name")
+    serializer_class = CategorySerializer
+
+
 class AssetTypeViewSet(viewsets.ReadOnlyModelViewSet):
     """Type-level inventory (creation stays in admin)."""
 
-    serializer_class = AssetTypeSerializer
-    filterset_fields = ["category"]
+    filterset_fields = ["category", "tracking_mode"]
     search_fields = ["name", "manufacturer", "model_number"]
     ordering_fields = ["name"]
 
+    def get_serializer_class(self):
+        if self.action == "retrieve":
+            return AssetTypeDetailSerializer
+        return AssetTypeSerializer
+
     def get_queryset(self):
         # Distinct annotation names so they don't clash with model properties.
-        return AssetType.objects.select_related("category").annotate(
+        qs = AssetType.objects.select_related("category").annotate(
             num_units=Count("assets", filter=~Q(assets__status=Status.RETIRED)),
             num_available=Count("assets", filter=Q(assets__status=Status.AVAILABLE)),
             num_on_loan=Count("assets", filter=Q(assets__status=Status.ON_LOAN)),
             num_faulty=Count("assets", filter=Q(assets__status=Status.FAULTY)),
         ).order_by("name")
+
+        params = self.request.query_params
+
+        # Availability filter (grouped view, §2): branches by tracking mode.
+        availability = params.get("availability")
+        if availability == "available":
+            qs = qs.filter(
+                Q(tracking_mode="bulk", quantity_total__gt=0)
+                | Q(tracking_mode="serialized", num_available__gt=0)
+            )
+        elif availability == "none":
+            qs = qs.filter(
+                Q(tracking_mode="bulk", quantity_total=0)
+                | Q(tracking_mode="serialized", num_available=0)
+            )
+
+        # Location filter: bulk by bin location, serialized by units' location.
+        location = params.get("location")
+        if location:
+            qs = qs.filter(
+                Q(location_id=location) | Q(assets__location_id=location)
+            ).distinct()
+
+        return qs
+
+    @action(detail=True, methods=["post"], url_path="adjust-stock")
+    def adjust_stock(self, request, pk=None):
+        from assets.services import apply_stock_adjustment
+
+        asset_type = self.get_object()
+        try:
+            apply_stock_adjustment(
+                asset_type,
+                delta=int(request.data["delta"]),
+                reason=request.data["reason"],
+                note=request.data.get("note", ""),
+                created_by=request.user.get_username(),
+            )
+        except (KeyError, ValueError):
+            return Response({"detail": "delta og reason er påkrævet."}, status=400)
+        except DjangoValidationError as exc:
+            return Response({"detail": exc.messages[0]}, status=400)
+        return Response(AssetTypeDetailSerializer(self.get_object()).data)
+
+    @action(detail=True, methods=["get"], url_path="bin-label")
+    def bin_label(self, request, pk=None):
+        asset_type = self.get_object()
+        if asset_type.number is None:
+            return Response({"detail": "Kun bulk-typer har bin-stregkode."}, status=400)
+        return pdf_response(
+            "documents/pdf/label.html",
+            {
+                "number": asset_type.number,
+                "subtitle": asset_type.name,
+                "barcode_data_uri": code128_png_data_uri(asset_type.number),
+            },
+            f"{asset_type.number}-bin.pdf",
+        )
 
 
 class AssetViewSet(

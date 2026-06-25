@@ -4,6 +4,7 @@ import { Login } from "./auth/Login";
 import { Layout } from "./components/Layout";
 import { Dashboard } from "./features/Dashboard";
 import { Inventory } from "./features/inventory/Inventory";
+import { AllUnits } from "./features/inventory/AllUnits";
 import { AssetTypeDetail } from "./features/inventory/AssetTypeDetail";
 import { AssetDetail } from "./features/assets/AssetDetail";
 import { Containers } from "./features/containers/Containers";
@@ -34,6 +35,7 @@ export function App() {
       <Route element={<Layout />}>
         <Route index element={<Dashboard />} />
         <Route path="inventory" element={<Inventory />} />
+        <Route path="units" element={<AllUnits />} />
         <Route path="types/:id" element={<AssetTypeDetail />} />
         <Route path="assets/:id" element={<AssetDetail />} />
         <Route path="containers" element={<Containers />} />
