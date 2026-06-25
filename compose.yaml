@@ -1,0 +1,24 @@
+# Loadout — single image, single deploy.
+# SQLite DB and uploaded media live on a named volume mounted at /data, so they
+# survive `docker compose down && up` and image rebuilds (spec §9, hard rule).
+
+services:
+  app:
+    build:
+      context: .
+      dockerfile: docker/Dockerfile
+    image: loadout:latest
+    restart: unless-stopped
+    environment:
+      SECRET_KEY: "${SECRET_KEY:-dev-insecure-change-me}"
+      DEBUG: "False"
+      ALLOWED_HOSTS: "${ALLOWED_HOSTS:-localhost,127.0.0.1}"
+      DATA_DIR: "/data"
+      BASE_URL: "${BASE_URL:-}"
+    volumes:
+      - loadout-data:/data
+    ports:
+      - "8000:8000"
+
+volumes:
+  loadout-data:
