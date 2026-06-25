@@ -108,6 +108,8 @@ SPECTACULAR_SETTINGS = {
 
 MIDDLEWARE = [
     "django.middleware.security.SecurityMiddleware",
+    # WhiteNoise serves static + the SPA bundle same-origin (MS10).
+    "whitenoise.middleware.WhiteNoiseMiddleware",
     "django.contrib.sessions.middleware.SessionMiddleware",
     "django.middleware.common.CommonMiddleware",
     "django.middleware.csrf.CsrfViewMiddleware",
@@ -179,7 +181,25 @@ USE_TZ = True
 
 STATIC_URL = "static/"
 STATIC_ROOT = BASE_DIR / "staticfiles"
+
+# The built React bundle (vite build, base "/static/") is collected too, so the
+# whole app ships as one set of static files. The dir only exists after a build
+# (production / CI); in dev the SPA is served by Vite, so include it only if
+# present.
+FRONTEND_DIST = BASE_DIR / "frontend" / "dist"
 STATICFILES_DIRS = [BASE_DIR / "static"]
+if FRONTEND_DIST.exists():
+    STATICFILES_DIRS.append(FRONTEND_DIST)
+
+# WhiteNoise compresses static files. We use the non-manifest variant because
+# Vite already content-hashes the SPA bundle; the manifest storage would hash
+# again and break the hashed asset URLs already baked into index.html.
+STORAGES = {
+    "default": {"BACKEND": "django.core.files.storage.FileSystemStorage"},
+    "staticfiles": {
+        "BACKEND": "whitenoise.storage.CompressedStaticFilesStorage",
+    },
+}
 
 MEDIA_URL = "media/"
 MEDIA_ROOT = DATA_DIR / "media"

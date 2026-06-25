@@ -49,9 +49,7 @@ class Container(models.Model):
         return f"{self.code} ({self.name})"
 
     def get_absolute_url(self):
-        from django.urls import reverse
-
-        return reverse("containers:container_detail", args=[self.pk])
+        return f"/containers/{self.pk}"
 
     def save(self, *args, **kwargs):
         if not self.code:

@@ -88,26 +88,8 @@ def test_packlist_flags_extras(setup):
     assert extra in comparison.extras
 
 
-# --- view + admin ---------------------------------------------------------
-
-
-@pytest.fixture
-def auth_client(client, django_user_model):
-    django_user_model.objects.create_user(username="op", password="pw")
-    client.login(username="op", password="pw")
-    return client
-
-
-def test_container_detail_view(auth_client, setup):
-    case = setup["case"]
-    PackListItem.objects.create(container=case, asset_type=setup["cable"], quantity=2)
-    asset = Asset.objects.create(asset_type=setup["cable"], container=case)
-
-    resp = auth_client.get(f"/containers/{case.pk}/")
-    assert resp.status_code == 200
-    body = resp.content.decode()
-    assert asset.asset_tag in body
-    assert "Mangler" in body  # 1 of 2 present
+# --- admin ----------------------------------------------------------------
+# (Container browsing/packing now lives in the SPA + /api; see tests/test_api.py.)
 
 
 def test_admin_pack_action(setup, client, django_user_model):

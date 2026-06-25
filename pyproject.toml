@@ -16,6 +16,7 @@ dependencies = [
     "WeasyPrint>=62",    # HTML/CSS -> PDF for pick lists and labels
     "Pillow>=10.0",      # required by AssetType.image (ImageField)
     "gunicorn>=22.0",    # production WSGI server
+    "whitenoise>=6.6",   # serve the SPA bundle + static same-origin (MS10)
 ]
 
 [project.optional-dependencies]

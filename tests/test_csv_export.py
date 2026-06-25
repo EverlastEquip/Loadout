@@ -84,22 +84,6 @@ def test_export_loans_columns():
     assert rows[1][header.index("line_count")] == "1"
 
 
-def test_export_endpoint_requires_login(client):
-    resp = client.get("/export/assets.csv")
-    assert resp.status_code == 302
-    assert "/admin/login/" in resp["Location"]
-
-
-def test_export_endpoint_returns_csv(client, django_user_model):
-    django_user_model.objects.create_user(username="op", password="pw")
-    client.login(username="op", password="pw")
-    AssetType.objects.create(name="Tavle")
-    resp = client.get("/export/asset-types.csv")
-    assert resp.status_code == 200
-    assert resp["Content-Type"] == "text/csv; charset=utf-8"
-    assert resp.content[:3] == b"\xef\xbb\xbf"
-
-
 def test_admin_export_action(client, django_user_model):
     django_user_model.objects.create_superuser(username="admin", password="pw")
     client.login(username="admin", password="pw")

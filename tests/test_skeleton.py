@@ -68,18 +68,14 @@ def test_pragma_handler_ignores_non_sqlite():
 
 
 @pytest.mark.django_db
-def test_home_requires_login(client):
-    """Anonymous users are redirected away from the landing page."""
-    response = client.get("/")
-    assert response.status_code == 302
-    assert "/admin/login/" in response["Location"]
-
-
-@pytest.mark.django_db
-def test_home_ok_when_authenticated(client, django_user_model):
-    """Authenticated users see the Danish landing page."""
-    django_user_model.objects.create_user(username="op", password="pw")
-    client.login(username="op", password="pw")
+def test_spa_shell_served_at_root(client):
+    """The SPA shell is public (data still needs API auth); MS10 catch-all."""
     response = client.get("/")
     assert response.status_code == 200
     assert "Loadout" in response.content.decode()
+
+
+@pytest.mark.django_db
+def test_spa_catch_all_for_unknown_routes(client):
+    """Any non-API/admin route falls through to the SPA, not a 404."""
+    assert client.get("/loans/42").status_code == 200

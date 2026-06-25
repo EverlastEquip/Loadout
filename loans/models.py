@@ -55,9 +55,7 @@ class Loan(models.Model):
         return self.code
 
     def get_absolute_url(self):
-        from django.urls import reverse
-
-        return reverse("loans:loan_detail", args=[self.pk])
+        return f"/loans/{self.pk}"
 
     def save(self, *args, **kwargs):
         if not self.code:

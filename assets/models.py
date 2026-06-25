@@ -149,9 +149,8 @@ class Asset(models.Model):
         return f"{self.asset_tag} ({self.asset_type.name})"
 
     def get_absolute_url(self):
-        from django.urls import reverse
-
-        return reverse("assets:asset_detail", args=[self.pk])
+        # SPA deep link (the React app owns these routes; MS10).
+        return f"/assets/{self.pk}"
 
     def clean(self):
         # A spot must belong to the chosen location.

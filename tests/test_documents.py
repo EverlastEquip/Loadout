@@ -95,7 +95,7 @@ def test_qr_png_data_uri_format():
     assert make_qr_png_data_uri("AST-000001").startswith("data:image/png;base64,")
 
 
-# --- generate pick list views --------------------------------------------
+# --- PDF rendering via the API (generation wraps the same WeasyPrint code) ---
 
 
 @pytest.fixture
@@ -105,35 +105,10 @@ def auth_client(client, django_user_model):
     return client
 
 
-def test_container_packlist_create_view(auth_client):
-    at = AssetType.objects.create(name="Tavle")
-    case = Container.objects.create(name="Case 1")
-    PackListItem.objects.create(container=case, asset_type=at, quantity=1)
-
-    resp = auth_client.post(f"/containers/{case.pk}/packlist/")
-    assert resp.status_code == 302
-    picklist = PickList.objects.get(linked_container=case)
-    assert resp["Location"] == picklist.get_absolute_url()
-
-
-def test_loan_picklist_create_view(auth_client):
-    at = AssetType.objects.create(name="Tavle")
-    asset = Asset.objects.create(asset_type=at)
-    loan = Loan.objects.create(kind=LoanKind.INTERNAL)
-    LoanLine.objects.create(loan=loan, asset=asset)
-
-    resp = auth_client.post(f"/loans/{loan.pk}/picklist/")
-    assert resp.status_code == 302
-    assert PickList.objects.filter(linked_loan=loan).exists()
-
-
-# --- actual PDF rendering (guarded) --------------------------------------
-
-
 @requires_weasyprint
 def test_picklist_pdf_renders_bytes(auth_client):
     picklist = create_adhoc_picklist("Test")
-    resp = auth_client.get(f"/picklists/{picklist.pk}/pdf/")
+    resp = auth_client.get(f"/api/pick-lists/{picklist.pk}/pdf/")
     assert resp.status_code == 200
     assert resp["Content-Type"] == "application/pdf"
     assert resp.content[:5] == b"%PDF-"
@@ -143,7 +118,7 @@ def test_picklist_pdf_renders_bytes(auth_client):
 def test_asset_label_pdf_renders_bytes(auth_client):
     at = AssetType.objects.create(name="Tavle")
     asset = Asset.objects.create(asset_type=at)
-    resp = auth_client.get(f"/labels/asset/{asset.pk}/")
+    resp = auth_client.get(f"/api/assets/{asset.pk}/label/")
     assert resp.status_code == 200
     assert resp.content[:5] == b"%PDF-"
 
@@ -151,5 +126,5 @@ def test_asset_label_pdf_renders_bytes(auth_client):
 @requires_no_weasyprint
 def test_pdf_view_returns_503_without_weasyprint(auth_client):
     picklist = create_adhoc_picklist("Test")
-    resp = auth_client.get(f"/picklists/{picklist.pk}/pdf/")
+    resp = auth_client.get(f"/api/pick-lists/{picklist.pk}/pdf/")
     assert resp.status_code == 503

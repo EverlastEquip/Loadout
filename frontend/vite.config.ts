@@ -3,8 +3,10 @@ import { defineConfig } from "vitest/config";
 import react from "@vitejs/plugin-react";
 
 // Dev: proxy /api and /admin to Django so the session cookie + CSRF behave
-// same-origin (MS9.5 §6). Production serves the built bundle from Django.
-export default defineConfig({
+// same-origin (MS9.5 §6). Production builds with base "/static/" so the hashed
+// bundle is served by Django/WhiteNoise (MS10); dev keeps base "/".
+export default defineConfig(({ command }) => ({
+  base: command === "build" ? "/static/" : "/",
   plugins: [react()],
   server: {
     proxy: {
@@ -23,4 +25,4 @@ export default defineConfig({
     globals: true,
     setupFiles: ["./src/test/setup.ts"],
   },
-});
+}));

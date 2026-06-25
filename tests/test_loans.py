@@ -178,11 +178,3 @@ def test_admin_checkout_and_return_actions(admin_client, fixtures):
     )
     loan.refresh_from_db()
     assert loan.status == LoanStatus.RETURNED
-
-
-def test_loan_detail_view_lists_cascaded_assets(admin_client, fixtures):
-    loan = _reserved_loan()
-    LoanLine.objects.create(loan=loan, container=fixtures["case"])
-    resp = admin_client.get(f"/loans/{loan.pk}/")
-    assert resp.status_code == 200
-    assert fixtures["packed"].asset_tag in resp.content.decode()
