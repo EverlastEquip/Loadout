@@ -13,6 +13,15 @@ from loans.models import Loan
 from service.services import OPEN_FAULT_STATES
 
 
+def bulk_quantity_on_loan(asset_type):
+    """Total bulk quantity of a type currently out on open loans (MS11 §4).
+
+    Slice-1 stub: returns 0 until LoanLine gains asset_type+quantity in slice 4,
+    where this is replaced by the real aggregate over open loans.
+    """
+    return 0
+
+
 def affected_items(loan):
     """All assets and containers a loan touches.
 

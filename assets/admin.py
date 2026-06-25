@@ -3,16 +3,20 @@ from django.contrib import admin, messages
 from django.db.models import Q
 from django.shortcuts import render
 
+from django.core.exceptions import ValidationError
+
 from assets.models import (
     Asset,
     AssetType,
     Category,
     CustomFieldDefinition,
     CustomFieldValue,
+    StockAdjustment,
 )
+from assets.services import apply_stock_adjustment
 from containers.models import Container
 from containers.services import pack_asset
-from core.enums import CustomFieldAppliesTo, FaultSeverity, Status
+from core.enums import CustomFieldAppliesTo, FaultSeverity, StockAdjustmentReason, Status
 from locations.models import Location, Spot
 from service.services import report_fault, return_to_available, send_to_service
 
@@ -49,12 +53,74 @@ class AddUnitsForm(forms.Form):
         return cleaned
 
 
+class StockAdjustmentForm(forms.Form):
+    """Intermediate form for adjusting a bulk type's quantity (MS11 §2)."""
+
+    delta = forms.IntegerField(label="Ændring (+ indkøb / − kassering)")
+    reason = forms.ChoiceField(choices=StockAdjustmentReason.choices, label="Årsag")
+    note = forms.CharField(label="Note", required=False)
+
+
 @admin.register(AssetType)
 class AssetTypeAdmin(admin.ModelAdmin):
-    list_display = ("name", "category", "manufacturer", "unit_count", "available_count")
-    list_filter = ("category", "manufacturer")
+    list_display = (
+        "name", "category", "tracking_mode", "manufacturer",
+        "stock_summary",
+    )
+    list_filter = ("tracking_mode", "category", "manufacturer")
     search_fields = ("name", "manufacturer", "model_number")
-    actions = ["add_units", "export_csv"]
+    readonly_fields = ("number",)
+    actions = ["add_units", "adjust_stock", "export_csv"]
+
+    @admin.display(description="lager")
+    def stock_summary(self, obj):
+        if obj.is_bulk:
+            return f"{obj.quantity_available}/{obj.quantity_total} stk."
+        return f"{obj.available_count}/{obj.unit_count} enheder"
+
+    @admin.action(description="Reguler lager (bulk)")
+    def adjust_stock(self, request, queryset):
+        if queryset.count() != 1 or not queryset.first().is_bulk:
+            self.message_user(
+                request, "Vælg præcis én bulk-type.", level=messages.ERROR
+            )
+            return None
+        asset_type = queryset.first()
+        if "apply" in request.POST:
+            form = StockAdjustmentForm(request.POST)
+            if form.is_valid():
+                try:
+                    apply_stock_adjustment(
+                        asset_type,
+                        delta=form.cleaned_data["delta"],
+                        reason=form.cleaned_data["reason"],
+                        note=form.cleaned_data["note"],
+                        created_by=request.user.get_username(),
+                    )
+                except ValidationError as exc:
+                    self.message_user(request, exc.messages[0], level=messages.ERROR)
+                    return None
+                self.message_user(
+                    request,
+                    f"Reguleret. Nyt antal: {asset_type.quantity_total}.",
+                    level=messages.SUCCESS,
+                )
+                return None
+        else:
+            form = StockAdjustmentForm()
+        return render(
+            request,
+            "admin/assets/adjust_stock.html",
+            {
+                **self.admin_site.each_context(request),
+                "title": "Reguler lager",
+                "asset_type": asset_type,
+                "form": form,
+                "action": "adjust_stock",
+                "selected": queryset.values_list("pk", flat=True),
+                "opts": self.model._meta,
+            },
+        )
 
     @admin.action(description="Eksportér til CSV")
     def export_csv(self, request, queryset):
@@ -269,3 +335,15 @@ class CustomFieldDefinitionAdmin(admin.ModelAdmin):
     list_display = ("name", "field_type", "applies_to", "target_asset_type", "required")
     list_filter = ("field_type", "applies_to", "required")
     search_fields = ("name",)
+
+
+@admin.register(StockAdjustment)
+class StockAdjustmentAdmin(admin.ModelAdmin):
+    list_display = ("asset_type", "delta", "reason", "quantity_after", "created_at", "created_by")
+    list_filter = ("reason", "asset_type")
+    search_fields = ("asset_type__name", "note")
+    readonly_fields = ("asset_type", "delta", "reason", "quantity_after", "created_at", "created_by")
+
+    def has_add_permission(self, request):
+        # Adjustments are created via the service (keeps quantity_total in sync).
+        return False

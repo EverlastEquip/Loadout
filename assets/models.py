@@ -5,7 +5,13 @@ from django.core.exceptions import ValidationError
 from django.db import models
 
 from core import codes
-from core.enums import CustomFieldAppliesTo, CustomFieldType, Status
+from core.enums import (
+    CustomFieldAppliesTo,
+    CustomFieldType,
+    StockAdjustmentReason,
+    Status,
+    TrackingMode,
+)
 
 
 class Category(models.Model):
@@ -57,6 +63,34 @@ class AssetType(models.Model):
     description = models.TextField("beskrivelse", blank=True)
     image = models.ImageField("billede", upload_to="asset_types/", blank=True, null=True)
 
+    # --- tracking mode (MS11 §9, Option B) --------------------------------
+    tracking_mode = models.CharField(
+        "sporingstilstand",
+        max_length=12,
+        choices=TrackingMode.choices,
+        default=TrackingMode.SERIALIZED,
+    )
+    # Numeric barcode for a bulk type's bin (MS11 §8); filled in slice 2.
+    number = models.PositiveBigIntegerField("stregkode", null=True, blank=True, unique=True)
+    # Bulk stock: a single quantity + one home location/spot for the bin.
+    quantity_total = models.PositiveIntegerField("antal i alt", default=0)
+    location = models.ForeignKey(
+        "locations.Location",
+        on_delete=models.SET_NULL,
+        null=True,
+        blank=True,
+        related_name="bulk_types",
+        verbose_name="lokation",
+    )
+    spot = models.ForeignKey(
+        "locations.Spot",
+        on_delete=models.SET_NULL,
+        null=True,
+        blank=True,
+        related_name="bulk_types",
+        verbose_name="plads",
+    )
+
     class Meta:
         verbose_name = "type"
         verbose_name_plural = "typer"
@@ -66,6 +100,18 @@ class AssetType(models.Model):
         return self.name
 
     @property
+    def is_bulk(self):
+        return self.tracking_mode == TrackingMode.BULK
+
+    def clean(self):
+        # A type with existing units can't become bulk (bulk has no units).
+        if self.is_bulk and self.pk and self.assets.exists():
+            raise ValidationError(
+                {"tracking_mode": "Typen har enheder og kan ikke gøres til bulk."}
+            )
+
+    # --- serialized aggregates --------------------------------------------
+    @property
     def unit_count(self):
         """Number of (non-retired) Assets of this type."""
         return self.assets.exclude(status=Status.RETIRED).count()
@@ -74,6 +120,22 @@ class AssetType(models.Model):
     def available_count(self):
         """Assets currently available (status available, not on loan)."""
         return self.assets.filter(status=Status.AVAILABLE).count()
+
+    # --- bulk aggregates ---------------------------------------------------
+    @property
+    def quantity_on_loan(self):
+        """Bulk quantity currently out on open loans.
+
+        Wired to loan lines in slice 4 (loans); 0 until then.
+        """
+        from loans.services import bulk_quantity_on_loan
+
+        return bulk_quantity_on_loan(self)
+
+    @property
+    def quantity_available(self):
+        """Bulk quantity available = total − on loan."""
+        return max(0, self.quantity_total - self.quantity_on_loan)
 
 
 class Asset(models.Model):
@@ -278,18 +340,28 @@ class CustomFieldValue(models.Model):
         related_name="custom_field_values",
         verbose_name="kasse",
     )
+    # Bulk types store custom field values at the type level (MS11 §9).
+    asset_type = models.ForeignKey(
+        AssetType,
+        on_delete=models.CASCADE,
+        null=True,
+        blank=True,
+        related_name="custom_field_values",
+        verbose_name="type",
+    )
     value = models.TextField("værdi", blank=True)
 
     class Meta:
         verbose_name = "custom feltværdi"
         verbose_name_plural = "custom feltværdier"
         constraints = [
-            # Exactly one owner: an asset XOR a container.
+            # Exactly one owner: an asset, a container, or a (bulk) type.
             models.CheckConstraint(
                 name="custom_value_one_owner",
                 condition=(
-                    models.Q(asset__isnull=False, container__isnull=True)
-                    | models.Q(asset__isnull=True, container__isnull=False)
+                    models.Q(asset__isnull=False, container__isnull=True, asset_type__isnull=True)
+                    | models.Q(asset__isnull=True, container__isnull=False, asset_type__isnull=True)
+                    | models.Q(asset__isnull=True, container__isnull=True, asset_type__isnull=False)
                 ),
             ),
         ]
@@ -309,3 +381,34 @@ class CustomFieldValue(models.Model):
                 raise ValidationError({"value": "Dette felt er påkrævet."})
             # Triggers a ValidationError if the value does not fit the type.
             self.definition.cast(self.value)
+
+
+class StockAdjustment(models.Model):
+    """An audited change to a bulk type's quantity (MS11 §2/§9).
+
+    Bulk types have no per-unit history; this log (buy-in / scrap / correction
+    with a reason) provides basic auditability. ``quantity_after`` snapshots the
+    resulting total so the log reads cleanly without recomputation.
+    """
+
+    asset_type = models.ForeignKey(
+        AssetType,
+        on_delete=models.CASCADE,
+        related_name="stock_adjustments",
+        verbose_name="type",
+    )
+    delta = models.IntegerField("ændring")
+    reason = models.CharField("årsag", max_length=12, choices=StockAdjustmentReason.choices)
+    note = models.CharField("note", max_length=255, blank=True)
+    quantity_after = models.PositiveIntegerField("antal efter")
+    created_at = models.DateTimeField("oprettet", auto_now_add=True)
+    created_by = models.CharField("oprettet af", max_length=150, blank=True)
+
+    class Meta:
+        verbose_name = "lagerregulering"
+        verbose_name_plural = "lagerreguleringer"
+        ordering = ["-created_at", "-id"]
+
+    def __str__(self):
+        sign = "+" if self.delta >= 0 else ""
+        return f"{self.asset_type.name}: {sign}{self.delta} ({self.get_reason_display()})"

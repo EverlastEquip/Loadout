@@ -18,6 +18,21 @@ class Status(models.TextChoices):
     RETIRED = "retired", "Kasseret"
 
 
+class TrackingMode(models.TextChoices):
+    """How an AssetType tracks stock (MS11 §9, Option B)."""
+
+    SERIALIZED = "serialized", "Per enhed (serienummereret)"
+    BULK = "bulk", "Antal (bulk)"
+
+
+class StockAdjustmentReason(models.TextChoices):
+    """Why a bulk type's quantity changed (MS11 §2/§9)."""
+
+    BUY_IN = "buy_in", "Indkøb"
+    SCRAP = "scrap", "Kassering"
+    CORRECTION = "correction", "Korrektion"
+
+
 class ContainerKind(models.TextChoices):
     CASE = "case", "Kasse"
     FLIGHTCASE = "flightcase", "Flightcase"
