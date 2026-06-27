@@ -28,12 +28,13 @@ from api.serializers import (
     FaultReportSerializer,
     LoanSerializer,
     LocationSerializer,
+    PackListItemSerializer,
     PickListSerializer,
     ServiceRecordSerializer,
     SpotSerializer,
 )
 from assets.models import Asset, AssetType, Category, CustomFieldDefinition
-from containers.models import Container
+from containers.models import Container, PackListItem
 from containers.services import pack_asset, unpack_asset
 from core.barcode import code128_png_data_uri
 from core.enums import Status
@@ -207,8 +208,16 @@ class AssetViewSet(
         )
 
 
-class ContainerViewSet(viewsets.ReadOnlyModelViewSet):
-    """Containers: detail includes contents + expected PackList + missing."""
+class ContainerViewSet(
+    mixins.ListModelMixin,
+    mixins.RetrieveModelMixin,
+    mixins.UpdateModelMixin,
+    viewsets.GenericViewSet,
+):
+    """Containers: detail includes contents + expected PackList + missing.
+
+    Editable any time (name/kind/location/spot/notes); history is preserved.
+    """
 
     queryset = Container.objects.select_related("location", "spot").order_by("code")
     filterset_fields = ["status", "kind", "location"]
@@ -264,6 +273,14 @@ class ContainerViewSet(viewsets.ReadOnlyModelViewSet):
         )
 
 
+class PackListItemViewSet(viewsets.ModelViewSet):
+    """Edit a container's expected PackList (MS11 §6)."""
+
+    queryset = PackListItem.objects.select_related("container", "asset_type", "asset")
+    serializer_class = PackListItemSerializer
+    filterset_fields = ["container"]
+
+
 class LocationViewSet(viewsets.ReadOnlyModelViewSet):
     queryset = Location.objects.order_by("name")
     serializer_class = LocationSerializer
@@ -280,6 +297,7 @@ class LoanViewSet(
     mixins.CreateModelMixin,
     mixins.ListModelMixin,
     mixins.RetrieveModelMixin,
+    mixins.UpdateModelMixin,
     viewsets.GenericViewSet,
 ):
     queryset = Loan.objects.select_related("customer").prefetch_related(
@@ -362,6 +380,7 @@ class PickListViewSet(
     mixins.CreateModelMixin,
     mixins.ListModelMixin,
     mixins.RetrieveModelMixin,
+    mixins.UpdateModelMixin,
     viewsets.GenericViewSet,
 ):
     queryset = PickList.objects.prefetch_related("lines").order_by("-id")

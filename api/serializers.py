@@ -295,6 +295,31 @@ class LoanSerializer(serializers.ModelSerializer):
             LoanLine.objects.create(loan=loan, **line)
         return loan
 
+    def update(self, instance, validated_data):
+        """Edit guards (MS11 §6): reserved -> lines/due/customer/notes;
+        out/overdue -> no line changes; returned -> notes only."""
+        from core.enums import LoanStatus
+
+        lines = validated_data.pop("lines", None)
+        if instance.status == LoanStatus.RETURNED:
+            if set(validated_data) - {"notes"} or lines is not None:
+                raise serializers.ValidationError(
+                    "En returneret udlejning kan kun få ændret noter."
+                )
+        elif instance.status in (LoanStatus.OUT, LoanStatus.OVERDUE):
+            if lines is not None:
+                raise serializers.ValidationError(
+                    "Linjer kan ikke ændres mens udlejningen er udleveret — returnér først."
+                )
+        for field, value in validated_data.items():
+            setattr(instance, field, value)
+        instance.save()
+        if lines is not None:
+            instance.lines.all().delete()
+            for line in lines:
+                LoanLine.objects.create(loan=instance, **line)
+        return instance
+
 
 class FaultReportSerializer(serializers.ModelSerializer):
     asset_tag = serializers.CharField(source="asset.asset_tag", read_only=True)
@@ -351,3 +376,20 @@ class PickListSerializer(serializers.ModelSerializer):
         for line in lines:
             PickListLine.objects.create(picklist=picklist, **line)
         return picklist
+
+    def update(self, instance, validated_data):
+        """Edit guard (MS11 §6): title/lines while draft/printed; completed is
+        read-only."""
+        from core.enums import PickListStatus
+
+        lines = validated_data.pop("lines", None)
+        if instance.status == PickListStatus.COMPLETED:
+            raise serializers.ValidationError("En afsluttet plukliste kan ikke ændres.")
+        for field, value in validated_data.items():
+            setattr(instance, field, value)
+        instance.save()
+        if lines is not None:
+            instance.lines.all().delete()
+            for line in lines:
+                PickListLine.objects.create(picklist=instance, **line)
+        return instance
