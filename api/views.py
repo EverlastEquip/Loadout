@@ -14,7 +14,10 @@ from drf_spectacular.types import OpenApiTypes
 from drf_spectacular.utils import extend_schema
 from rest_framework import mixins, viewsets
 from rest_framework.decorators import action, api_view
+from rest_framework.parsers import FormParser, MultiPartParser
 from rest_framework.response import Response
+
+from api.serializers import AssetAttachmentSerializer, AssetImageSerializer
 
 from api.serializers import (
     AssetSerializer,
@@ -206,6 +209,35 @@ class AssetViewSet(
             },
             f"{asset.number}-label.pdf",
         )
+
+    @action(detail=True, methods=["post"])
+    def clone(self, request, pk=None):
+        from assets.services import clone_asset
+
+        new_asset = clone_asset(self.get_object(), created_by=request.user.get_username())
+        return Response(AssetSerializer(new_asset).data, status=201)
+
+    @action(detail=True, methods=["get"])
+    def history(self, request, pk=None):
+        from assets.services import asset_history
+
+        return Response(asset_history(self.get_object()))
+
+    @action(detail=True, methods=["post"], parser_classes=[MultiPartParser, FormParser])
+    def images(self, request, pk=None):
+        asset = self.get_object()
+        serializer = AssetImageSerializer(data=request.data)
+        serializer.is_valid(raise_exception=True)
+        serializer.save(asset=asset)
+        return Response(serializer.data, status=201)
+
+    @action(detail=True, methods=["post"], parser_classes=[MultiPartParser, FormParser])
+    def attachments(self, request, pk=None):
+        asset = self.get_object()
+        serializer = AssetAttachmentSerializer(data=request.data)
+        serializer.is_valid(raise_exception=True)
+        serializer.save(asset=asset)
+        return Response(serializer.data, status=201)
 
 
 class ContainerViewSet(

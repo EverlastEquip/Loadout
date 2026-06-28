@@ -6,6 +6,7 @@ from django.db import models
 
 from core import codes
 from core.enums import (
+    AssetEventKind,
     CustomFieldAppliesTo,
     CustomFieldType,
     StockAdjustmentReason,
@@ -194,6 +195,8 @@ class Asset(models.Model):
     purchase_price = models.DecimalField(
         "købspris", max_digits=10, decimal_places=2, null=True, blank=True
     )
+    supplier = models.CharField("leverandør", max_length=200, blank=True)
+    warranty_until = models.DateField("garanti til", null=True, blank=True)
     notes = models.TextField("noter", blank=True)
     created_at = models.DateTimeField("oprettet", auto_now_add=True)
     updated_at = models.DateTimeField("opdateret", auto_now=True)
@@ -220,6 +223,16 @@ class Asset(models.Model):
     def __str__(self):
         return f"{self.asset_tag} ({self.asset_type.name})"
 
+    @classmethod
+    def from_db(cls, db, field_names, values):
+        # Remember loaded state so save() can log status/placement changes.
+        instance = super().from_db(db, field_names, values)
+        instance._orig_status = instance.status
+        instance._orig_placement = (
+            instance.location_id, instance.spot_id, instance.container_id
+        )
+        return instance
+
     def get_absolute_url(self):
         # SPA deep link (the React app owns these routes; MS10).
         return f"/assets/{self.pk}"
@@ -236,11 +249,39 @@ class Asset(models.Model):
             )
 
     def save(self, *args, **kwargs):
+        is_new = self._state.adding
         if not self.asset_tag:
             self.asset_tag = codes.next_asset_tag()
         if self.number is None:
             self.number = codes.next_number("asset")
         super().save(*args, **kwargs)
+        self._log_events(is_new)
+
+    def _log_events(self, is_new):
+        """Record created / status-change / move events for the timeline (§3)."""
+        from core.enums import AssetEventKind
+
+        if is_new:
+            AssetEvent.objects.create(
+                asset=self, kind=AssetEventKind.CREATED, description="Enhed oprettet"
+            )
+        else:
+            orig_status = getattr(self, "_orig_status", self.status)
+            if orig_status != self.status:
+                AssetEvent.objects.create(
+                    asset=self,
+                    kind=AssetEventKind.STATUS_CHANGE,
+                    description=f"Status: {orig_status} → {self.status}",
+                )
+            orig_placement = getattr(
+                self, "_orig_placement", (self.location_id, self.spot_id, self.container_id)
+            )
+            if orig_placement != (self.location_id, self.spot_id, self.container_id):
+                AssetEvent.objects.create(
+                    asset=self, kind=AssetEventKind.MOVE, description="Flyttet"
+                )
+        self._orig_status = self.status
+        self._orig_placement = (self.location_id, self.spot_id, self.container_id)
 
     @property
     def effective_location(self):
@@ -424,3 +465,64 @@ class StockAdjustment(models.Model):
     def __str__(self):
         sign = "+" if self.delta >= 0 else ""
         return f"{self.asset_type.name}: {sign}{self.delta} ({self.get_reason_display()})"
+
+
+class AssetImage(models.Model):
+    """A photo attached to a serialized asset (MS11 §3.1)."""
+
+    asset = models.ForeignKey(
+        Asset, on_delete=models.CASCADE, related_name="images", verbose_name="enhed"
+    )
+    image = models.ImageField("billede", upload_to="assets/images/")
+    caption = models.CharField("billedtekst", max_length=200, blank=True)
+    uploaded_at = models.DateTimeField("uploadet", auto_now_add=True)
+
+    class Meta:
+        verbose_name = "enhedsbillede"
+        verbose_name_plural = "enhedsbilleder"
+        ordering = ["-uploaded_at"]
+
+
+class AssetAttachment(models.Model):
+    """A document attached to a serialized asset, e.g. manual/cert (MS11 §3.2)."""
+
+    asset = models.ForeignKey(
+        Asset, on_delete=models.CASCADE, related_name="attachments", verbose_name="enhed"
+    )
+    file = models.FileField("fil", upload_to="assets/files/")
+    name = models.CharField("navn", max_length=200, blank=True)
+    uploaded_at = models.DateTimeField("uploadet", auto_now_add=True)
+
+    class Meta:
+        verbose_name = "enhedsbilag"
+        verbose_name_plural = "enhedsbilag"
+        ordering = ["-uploaded_at"]
+
+    def save(self, *args, **kwargs):
+        if not self.name and self.file:
+            self.name = self.file.name.rsplit("/", 1)[-1]
+        super().save(*args, **kwargs)
+
+
+class AssetEvent(models.Model):
+    """A timeline event for a serialized asset (MS11 §3.3).
+
+    Auto-logged on creation, status change and move; merged with fault and
+    service records when the history is assembled.
+    """
+
+    asset = models.ForeignKey(
+        Asset, on_delete=models.CASCADE, related_name="events", verbose_name="enhed"
+    )
+    kind = models.CharField("art", max_length=20, choices=AssetEventKind.choices)
+    description = models.CharField("beskrivelse", max_length=255)
+    created_at = models.DateTimeField("tidspunkt", auto_now_add=True)
+    created_by = models.CharField("af", max_length=150, blank=True)
+
+    class Meta:
+        verbose_name = "enhedshændelse"
+        verbose_name_plural = "enhedshændelser"
+        ordering = ["-created_at", "-id"]
+
+    def __str__(self):
+        return f"{self.asset.number}: {self.get_kind_display()}"

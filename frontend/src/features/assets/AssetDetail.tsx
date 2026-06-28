@@ -1,11 +1,11 @@
 import { useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { Link, useParams } from "react-router-dom";
+import { Link, useNavigate, useParams } from "react-router-dom";
 import { useForm } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { z } from "zod";
-import { api } from "../../api/client";
-import type { Asset, FaultReport, Paginated, ServiceRecord } from "../../api/types";
+import { api, apiUpload } from "../../api/client";
+import type { Asset, FaultReport, HistoryItem, Paginated, ServiceRecord } from "../../api/types";
 import { Loading, ErrorView, StatusBadge } from "../../components/ui";
 import { Dialog } from "../../components/Dialog";
 
@@ -25,11 +25,37 @@ type ServiceForm = z.infer<typeof serviceSchema>;
 
 export function AssetDetail() {
   const { id } = useParams();
+  const navigate = useNavigate();
   const qc = useQueryClient();
   const [faultOpen, setFaultOpen] = useState(false);
   const [serviceOpen, setServiceOpen] = useState(false);
 
   const asset = useQuery({ queryKey: ["asset", id], queryFn: () => api<Asset>(`/assets/${id}/`) });
+  const history = useQuery({
+    queryKey: ["asset-history", id],
+    queryFn: () => api<HistoryItem[]>(`/assets/${id}/history/`),
+  });
+
+  const clone = useMutation({
+    mutationFn: () => api<Asset>(`/assets/${id}/clone/`, { method: "POST" }),
+    onSuccess: (a) => navigate(`/assets/${a.id}`),
+  });
+  const uploadImage = useMutation({
+    mutationFn: (file: File) => {
+      const fd = new FormData();
+      fd.append("image", file);
+      return apiUpload(`/assets/${id}/images/`, fd);
+    },
+    onSuccess: () => qc.invalidateQueries({ queryKey: ["asset", id] }),
+  });
+  const uploadAttachment = useMutation({
+    mutationFn: (file: File) => {
+      const fd = new FormData();
+      fd.append("file", file);
+      return apiUpload(`/assets/${id}/attachments/`, fd);
+    },
+    onSuccess: () => qc.invalidateQueries({ queryKey: ["asset", id] }),
+  });
   const faults = useQuery({
     queryKey: ["fault-reports", { asset: id }],
     queryFn: () => api<Paginated<FaultReport>>("/fault-reports/", { params: { asset: id } }),
@@ -100,8 +126,11 @@ export function AssetDetail() {
         <button className="secondary" onClick={() => setServiceOpen(true)}>
           Log service
         </button>
+        <button className="secondary outline" onClick={() => clone.mutate()} aria-busy={clone.isPending}>
+          Klon enhed
+        </button>
         <a role="button" className="secondary outline" href={`/api/assets/${a.id}/label/`} target="_blank" rel="noreferrer">
-          QR-label (PDF)
+          Stregkode-label (PDF)
         </a>
       </div>
 
@@ -115,18 +144,12 @@ export function AssetDetail() {
               (a.effective_location_name ?? "–")
             )}
           </dd>
-          {a.serial_number && (
-            <>
-              <dt>Serienummer</dt>
-              <dd>{a.serial_number}</dd>
-            </>
-          )}
-          {a.notes && (
-            <>
-              <dt>Noter</dt>
-              <dd>{a.notes}</dd>
-            </>
-          )}
+          {a.serial_number && (<><dt>Serienummer</dt><dd>{a.serial_number}</dd></>)}
+          {a.supplier && (<><dt>Leverandør</dt><dd>{a.supplier}</dd></>)}
+          {a.purchase_date && (<><dt>Købsdato</dt><dd>{a.purchase_date}</dd></>)}
+          {a.purchase_price && (<><dt>Købspris</dt><dd>{a.purchase_price}</dd></>)}
+          {a.warranty_until && (<><dt>Garanti til</dt><dd>{a.warranty_until}</dd></>)}
+          {a.notes && (<><dt>Noter</dt><dd>{a.notes}</dd></>)}
         </dl>
         {a.custom_values.length > 0 && (
           <dl>
@@ -139,6 +162,46 @@ export function AssetDetail() {
           </dl>
         )}
       </article>
+
+      <h2>Billeder</h2>
+      <div className="actions">
+        {a.images.map((img) => (
+          <a key={img.id} href={img.image} target="_blank" rel="noreferrer">
+            <img src={img.image} alt={img.caption} style={{ height: "80px", borderRadius: "4px" }} />
+          </a>
+        ))}
+        {a.images.length === 0 && <small>Ingen billeder.</small>}
+      </div>
+      <input type="file" accept="image/*"
+        onChange={(e) => e.target.files?.[0] && uploadImage.mutate(e.target.files[0])} />
+
+      <h2>Bilag</h2>
+      <ul>
+        {a.attachments.map((f) => (
+          <li key={f.id}><a href={f.file} target="_blank" rel="noreferrer">{f.name}</a></li>
+        ))}
+        {a.attachments.length === 0 && <li><small>Ingen bilag.</small></li>}
+      </ul>
+      <input type="file"
+        onChange={(e) => e.target.files?.[0] && uploadAttachment.mutate(e.target.files[0])} />
+
+      <h2>Historik</h2>
+      {history.data && history.data.length > 0 ? (
+        <table>
+          <thead><tr><th>Tidspunkt</th><th>Hændelse</th><th>Beskrivelse</th></tr></thead>
+          <tbody>
+            {history.data.map((h, i) => (
+              <tr key={i}>
+                <td>{h.timestamp.slice(0, 16).replace("T", " ")}</td>
+                <td>{h.type}</td>
+                <td>{h.description}</td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      ) : (
+        <p>Ingen historik.</p>
+      )}
 
       <h2>Fejlmeldinger</h2>
       {faults.data && faults.data.results.length > 0 ? (

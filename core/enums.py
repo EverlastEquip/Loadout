@@ -33,6 +33,15 @@ class StockAdjustmentReason(models.TextChoices):
     CORRECTION = "correction", "Korrektion"
 
 
+class AssetEventKind(models.TextChoices):
+    """Audit timeline event kinds for a serialized asset (MS11 §3)."""
+
+    CREATED = "created", "Oprettet"
+    STATUS_CHANGE = "status_change", "Statusændring"
+    MOVE = "move", "Flytning"
+    CLONE = "clone", "Klonet"
+
+
 class ContainerKind(models.TextChoices):
     CASE = "case", "Kasse"
     FLIGHTCASE = "flightcase", "Flightcase"

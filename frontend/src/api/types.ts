@@ -83,9 +83,33 @@ export interface Asset {
   container: number | null;
   purchase_date: string | null;
   purchase_price: string | null;
+  supplier: string;
+  warranty_until: string | null;
   notes: string;
   effective_location_name: string | null;
   custom_values: CustomValue[];
+  images: AssetImage[];
+  attachments: AssetAttachment[];
+}
+
+export interface AssetImage {
+  id: number;
+  image: string;
+  caption: string;
+  uploaded_at: string;
+}
+
+export interface AssetAttachment {
+  id: number;
+  file: string;
+  name: string;
+  uploaded_at: string;
+}
+
+export interface HistoryItem {
+  timestamp: string;
+  type: string;
+  description: string;
 }
 
 export interface PackLine {

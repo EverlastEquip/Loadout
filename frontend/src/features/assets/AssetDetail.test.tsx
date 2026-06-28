@@ -29,10 +29,15 @@ const asset = {
   purchase_price: null,
   notes: "",
   effective_location_name: "Værksted",
+  supplier: "",
+  warranty_until: null,
   custom_values: [],
+  images: [],
+  attachments: [],
 };
 
 function route(path?: string) {
+  if (path?.startsWith("/assets/1/history")) return Promise.resolve([]);
   if (path?.startsWith("/assets/1/")) return Promise.resolve(asset);
   if (path?.startsWith("/fault-reports")) return Promise.resolve(emptyPage());
   if (path?.startsWith("/service-records")) return Promise.resolve(emptyPage());

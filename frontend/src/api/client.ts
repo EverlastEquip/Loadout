@@ -56,3 +56,17 @@ export async function api<T = unknown>(
   if (!resp.ok) throw new ApiError(resp.status, data);
   return data as T;
 }
+
+// Multipart upload (files): let the browser set the Content-Type boundary.
+export async function apiUpload<T = unknown>(path: string, form: FormData): Promise<T> {
+  const url = path.startsWith("/api") ? path : `/api${path}`;
+  const headers: Record<string, string> = {};
+  const token = getCookie("csrftoken");
+  if (token) headers["X-CSRFToken"] = token;
+
+  const resp = await fetch(url, { method: "POST", headers, credentials: "same-origin", body: form });
+  const isJson = resp.headers.get("content-type")?.includes("application/json");
+  const data = isJson ? await resp.json() : await resp.text();
+  if (!resp.ok) throw new ApiError(resp.status, data);
+  return data as T;
+}

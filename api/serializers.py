@@ -10,6 +10,8 @@ from rest_framework import serializers
 
 from assets.models import (
     Asset,
+    AssetAttachment,
+    AssetImage,
     AssetType,
     Category,
     CustomFieldDefinition,
@@ -103,8 +105,22 @@ class AssetTypeDetailSerializer(AssetTypeSerializer):
         ).data
 
 
+class AssetImageSerializer(serializers.ModelSerializer):
+    class Meta:
+        model = AssetImage
+        fields = ["id", "image", "caption", "uploaded_at"]
+
+
+class AssetAttachmentSerializer(serializers.ModelSerializer):
+    class Meta:
+        model = AssetAttachment
+        fields = ["id", "file", "name", "uploaded_at"]
+
+
 class AssetSerializer(serializers.ModelSerializer):
     asset_type_name = serializers.CharField(source="asset_type.name", read_only=True)
+    images = AssetImageSerializer(many=True, read_only=True)
+    attachments = AssetAttachmentSerializer(many=True, read_only=True)
     status_display = serializers.CharField(source="get_status_display", read_only=True)
     effective_location_name = serializers.SerializerMethodField()
     custom_values = serializers.SerializerMethodField()
@@ -118,8 +134,9 @@ class AssetSerializer(serializers.ModelSerializer):
         fields = [
             "id", "asset_tag", "number", "asset_type", "asset_type_name",
             "serial_number", "status", "status_display", "location", "spot",
-            "container", "purchase_date", "purchase_price", "notes",
-            "effective_location_name", "custom_values", "custom_values_input",
+            "container", "purchase_date", "purchase_price", "supplier",
+            "warranty_until", "notes", "effective_location_name",
+            "custom_values", "custom_values_input", "images", "attachments",
         ]
         read_only_fields = ["asset_tag", "number"]
 
