@@ -282,7 +282,7 @@ class LoanSerializer(serializers.ModelSerializer):
         model = Loan
         fields = [
             "id", "code", "number", "kind", "kind_display", "customer",
-            "customer_name", "job_reference", "checked_out_at", "due_at",
+            "customer_name", "job_reference", "notes", "checked_out_at", "due_at",
             "returned_at", "status", "status_display", "is_overdue", "lines",
         ]
         # State transitions happen via @actions, not direct writes.

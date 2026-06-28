@@ -148,6 +148,7 @@ export interface Loan {
   customer: number | null;
   customer_name: string | null;
   job_reference: string;
+  notes: string;
   checked_out_at: string | null;
   due_at: string | null;
   returned_at: string | null;
